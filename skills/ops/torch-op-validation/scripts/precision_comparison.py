@@ -244,6 +244,8 @@ def _display(value, count=False):
     if type(value) is bool:
         return "true" if value else "false"
     if type(value) in (int, float) and not count:
+        if value == 0:
+            return "0"
         return _text(format(Decimal(str(value)), ".6e"))
     if isinstance(value, list):
         return _text(_json(value))

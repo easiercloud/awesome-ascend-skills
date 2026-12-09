@@ -189,6 +189,7 @@ class ReportTest(unittest.TestCase):
         leaf = self.comparison()
         leaf['context']['small_value_domain_elements'] = 4
         leaf['standard21'].update(small_value_ratio=0, candidate_error_count=0, peer_error_count=0)
+        leaf['diagnostics']['candidate_golden'].update(max_abs=0.0, mean_abs=1e-30)
         self.bundle['precision_comparisons'] = [leaf]
         self.case['metadata']['small_value_domain_elements'] = 4
         self.case['metrics'] = [{'name': 'small_value_error_count_ratio', 'value': 0, 'unit': 'ratio'}]
@@ -198,7 +199,13 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(rows[0]['standard21_candidate_error_count'], '0')
         ratio = next(c for c in PrecisionCells((self.output / 'report.html').read_text()).cells
                      if c['data-field'] == 'standard21.small_value_ratio')
-        self.assertEqual(float(ratio['text']), 0.0)
+        self.assertEqual(ratio['text'], '0')
+        cells = PrecisionCells((self.output / 'report.html').read_text()).cells
+        maximum = next(c for c in cells if c['data-field'] == 'candidate_golden.max_abs')
+        mean = next(c for c in cells if c['data-field'] == 'candidate_golden.mean_abs')
+        self.assertEqual(maximum['text'], '0')
+        self.assertEqual(float(mean['text']), 1e-30)
+        self.assertEqual(float(rows[0]['candidate_golden_mean_abs']), 1e-30)
 
     def test_unknown_small_value_scope_remains_missing_not_not_applicable(self):
         leaf = self.comparison()
