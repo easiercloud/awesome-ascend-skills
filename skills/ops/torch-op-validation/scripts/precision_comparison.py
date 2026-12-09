@@ -512,6 +512,7 @@ STYLE = """\
 .precision-method code { overflow-wrap:anywhere; }
 #precision-direct { font-variant-numeric:tabular-nums; }
 #precision-direct th { white-space:normal; }
+#precision-direct td:nth-child(n+4):nth-child(-n+7) { white-space:nowrap; }
 .precision-scroll { margin-top:12px; max-height:78vh; }
 #precision-comparison { width:max-content; min-width:100%; font-variant-numeric:tabular-nums; }
 #precision-comparison caption { text-align:left; padding:10px; color:var(--muted); }
