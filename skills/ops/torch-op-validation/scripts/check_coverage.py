@@ -32,12 +32,24 @@ def read_json(path):
                       object_pairs_hook=unique_keys, parse_constant=invalid)
 
 
-def digest(path):
+def digest(path, cache=None):
+    path = Path(path)
+    def signature():
+        stat = path.stat()
+        return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    before = signature()
+    if cache is not None and before in cache:
+        return cache[before]
     value = hashlib.sha256()
-    with Path(path).open('rb') as source:
+    with path.open('rb') as source:
         for block in iter(lambda: source.read(1024 * 1024), b''):
             value.update(block)
-    return value.hexdigest()
+    if signature() != before:
+        raise ValueError('file changed while hashing: ' + str(path))
+    result = value.hexdigest()
+    if cache is not None:
+        cache[before] = result
+    return result
 
 
 def sha(value):
@@ -90,7 +102,7 @@ def output_names(value, allow_empty=False):
     return set(value)
 
 
-def check(plan_path, receipts_path, expected_sha256, run_id=None):
+def check(plan_path, receipts_path, expected_sha256, run_id=None, *, file_cache=None):
     plan_path, receipts_path = Path(plan_path).resolve(), Path(receipts_path).resolve()
     expected_sha256 = sha(expected_sha256)
     if digest(plan_path) != expected_sha256:
@@ -171,7 +183,7 @@ def check(plan_path, receipts_path, expected_sha256, run_id=None):
                     valid = False
                     break
                 if path not in hashes:
-                    hashes[path] = digest(path)
+                    hashes[path] = digest(path, file_cache)
                 if hashes[path] != expected:
                     valid = False
                     break

@@ -21,6 +21,7 @@ REPEAT_OPTIONS = {
     "determinism_repeat_count": "--dc_loop_nums",
 }
 BENCHMARK_OPTION = "--bm_device"
+GM_OPTION = "--gm_init_flag"
 
 
 def sha256(path):
@@ -87,6 +88,11 @@ def load_manifest(root, expected_digest):
         value = manifest.get(field)
         if value is not None and (type(value) is not int or value <= 0):
             raise ValueError(f"{field} must be a positive integer")
+    gm_size = manifest.get("gm_init_megabytes")
+    if gm_size is not None and (type(gm_size) is not int or gm_size < 0):
+        raise ValueError("gm_init_megabytes must be a nonnegative integer")
+    if 'save_report_json' in manifest and type(manifest['save_report_json']) is not bool:
+        raise ValueError('save_report_json must be a boolean')
     files = manifest.get("files")
     if not isinstance(files, dict) or not files or "repro.json" in files:
         raise ValueError("files must map payload paths to digests and exclude repro.json")
@@ -167,12 +173,16 @@ def replay(package, output, atk, expected_digest=None):
         argv.extend(["-p", manifest["plugin_file"]])
     argv.extend(["-to", str(manifest.get("timeout_seconds", 1800))])
     options = []
-    option_fields = {**DATA_OPTIONS, "benchmark_device": BENCHMARK_OPTION, **REPEAT_OPTIONS}
+    option_fields = {**DATA_OPTIONS, "benchmark_device": BENCHMARK_OPTION, **REPEAT_OPTIONS,
+                     "gm_init_megabytes": GM_OPTION}
     for field, option in option_fields.items():
         value = manifest.get(field)
         if value is not None:
             options.append(option)
             argv.extend([option, str(value)])
+    if manifest.get('save_report_json'):
+        options.append('--save_report_json')
+        argv.append('--save_report_json')
     receipt = {
         "case_id": manifest["case_id"],
         "manifest_sha256": manifest_digest,

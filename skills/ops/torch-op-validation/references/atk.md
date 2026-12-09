@@ -43,6 +43,8 @@ python3 -m venv --system-site-packages "$ATK_VENV"
 
 浮点 ATK 配置可使用 `cv_fused_double_benchmark`，等级上限对应 `max_re_ratio`、`avg_re_ratio`、`root_mean_squared_ratio`。字段名称相同不足以证明实现符合 2.1；必须核对分母、小值域和非有限值处理。工具无法实现某条要求时保留原始输出，补做相应的 2.1 检查并标明范围，不能把默认 `Passed` 写成 2.1 正式通过。
 
+节点名称或“精度通过”所在列不一定表示误差比的候选端。结合插件调用审计与明细中的 Actual / Benchmark 指标确认分子、分母；小样可分别扰动两端输出验证方向，并明确标为人为控制。ATK 进程退出码 0 也可能包含算子异常或精度失败，应读取原始用例状态和失败签名。
+
 三方两两的原 dtype 位差、ULP、绝对/相对误差与 RMSE 按[诊断定义](precision.md#三方附加诊断)保存，不配置额外通过门槛。核对 ATK 导出字段的实际含义：位差必须区分位差总数与位差元素数；不同 dtype 不能直接逐位等同比较；ULP 须确认计算 dtype、转换/舍入、符号零和非有限值处理。舍入 Golden 得到的 ULP 不能替代原始 Golden 的 2.1 指标。剔除数记录统计范围，不等于小值域 `ErrorCount`；行最大位置指标须能确认轴、argmax 来源、并列值处理及分母，未确认的字段记为缺测。
 
 报告中的 2.1 超标、执行错误及关键证据缺失标红，附加诊断数值本身不触发标红。诊断字段缺测保留原因；是否属于阻碍正式验收的关键证据，应依据适用 2.1 条款判断。
@@ -89,3 +91,7 @@ python3 scripts/replay_atk.py path/to/repro-42 --output path/to/repro-run-42 \
 如本版支持，可用 `--save_data input_final:bin --save_data output:bin --save_report_json` 保存最终输入、输出和 JSON 报告。复现依赖助手未支持的开关时，提供验证过的完整命令。
 
 按原测试填写 `benchmark_device`（`npu`、`gpu` 或 `cpu`）、`repeat_count` 和 `determinism_repeat_count`。助手检查并传入 `--bm_device`、`--loop_nums` 和 `--dc_loop_nums`。 `timeout_seconds` 对应 ATK 的 `-to`。进程级超时由作业系统设置。
+
+原命令设置了 `--gm_init_flag` 时，在复现清单保存 `gm_init_megabytes`，助手核对本版 CLI 支持后原样传入；例如 128 对应 `--gm_init_flag 128`，0 也保留，不自动改用其他默认值。该值只记录工具设置，实际 NaN 预填范围和完成情况仍以原始日志及执行证据为准。
+
+需要保留机器可读原报告时，填写 `save_report_json: true`，助手确认本版 CLI 支持后传入 `--save_report_json`。它不改变 ATK 或 2.1 判据。

@@ -1,13 +1,18 @@
 """Exercise execution coverage, selective resume and acceptance gates without devices."""
 
 import copy
+import errno
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
+import signal
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 LEAF = Path(__file__).resolve().parents[1] / 'skills/ops/torch-op-validation'
 sys.path.insert(0, str(LEAF / 'scripts'))
@@ -23,6 +28,7 @@ attempt = pathlib.Path(os.environ['TORCH_OP_ATTEMPT_DIR'])
 counter = pathlib.Path(sys.argv[1])
 count = int(counter.read_text()) + 1 if counter.exists() else 1
 counter.write_text(str(count))
+counter.with_suffix('.pid').write_text(str(os.getpid()))
 mode = sys.argv[2]
 if mode == 'no-receipt': sys.exit(0)
 if mode == 'timeout':
@@ -151,6 +157,18 @@ class ExecutionTest(unittest.TestCase):
                 self.receipts['records'][0]['evidence'] = evidence
                 self.assertEqual(self.check()['issues'][0]['kind'], 'evidence')
 
+    def test_hash_cache_rechecks_modified_evidence_when_mtime_is_restored(self):
+        self.save()
+        cache = {}
+        self.assertEqual(coverage.check(self.plan_file, self.receipt_file, self.sha, file_cache=cache)['status'], 'PASS')
+        stat = self.raw.stat()
+        data = self.raw.read_bytes()
+        self.raw.write_bytes(b'X' + data[1:])
+        os.utime(self.raw, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        checked = coverage.check(self.plan_file, self.receipt_file, self.sha, file_cache=cache)
+        self.assertEqual(checked['status'], 'BLOCKED')
+        self.assertTrue(all(row['kind'] == 'evidence' for row in checked['issues']))
+
     def test_plan_and_receipts_are_bound_by_hash_and_run_id(self):
         self.receipts['plan_sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'not bound'):
@@ -266,6 +284,35 @@ class ExecutionTest(unittest.TestCase):
         self.assertFalse(self.counter.exists())
         self.assertEqual(json.loads((self.root / 'execution/attempts.json').read_text()), [])
 
+    def test_in_run_evidence_is_reused_without_duplicate_payload(self):
+        result = self.execute()
+        self.assertEqual(result['status'], 'PASS')
+        root = self.root / 'execution'
+        self.assertEqual(len(list(root.rglob('raw.json'))), 1)
+        receipts = json.loads((root / 'execution-receipts.json').read_text())['records']
+        for row in receipts:
+            for entry in row['evidence']:
+                self.assertEqual(entry['storage_mode'], 'existing')
+                self.assertEqual(coverage.digest(root / entry['path']), entry['sha256'])
+
+    def test_resume_links_evidence_or_copies_when_links_are_unavailable(self):
+        original = self.raw.read_bytes()
+        for name, disable_links in (('linked', False), ('copied', True)):
+            with self.subTest(name=name):
+                if disable_links:
+                    with mock.patch.object(runner.os, 'link', side_effect=OSError(errno.EXDEV, 'different filesystem')):
+                        self.assertEqual(self.execute(name=name, resume=True)['status'], 'PASS')
+                else:
+                    self.assertEqual(self.execute(name=name, resume=True)['status'], 'PASS')
+                receipts = json.loads((self.root / name / 'execution-receipts.json').read_text())['records']
+                entry = receipts[0]['evidence'][0]
+                imported = self.root / name / entry['path']
+                self.assertEqual(imported.read_bytes(), original)
+                self.assertEqual(entry['storage_mode'], 'copy' if disable_links else 'hardlink')
+                self.assertEqual(imported.stat().st_ino == self.raw.stat().st_ino, not disable_links)
+                self.assertEqual(self.raw.read_bytes(), original)
+                self.assertEqual(len(list((self.root / name / 'imported').rglob('raw.log'))), 1)
+
     def test_transient_execution_error_is_automatically_retried(self):
         self.plan['recipes']['operator']['argv'][-1] = 'transient'
         self.freeze()
@@ -332,6 +379,32 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(self.execute(retries=0)['status'], 'BLOCKED')
         records = json.loads((self.root / 'execution/execution-receipts.json').read_text())['records']
         self.assertTrue(all(row['status'] == 'TIMEOUT' for row in records))
+
+    def test_interrupt_stops_the_child_and_does_not_claim_completion(self):
+        self.plan['recipes']['operator'].update(timeout_seconds=20)
+        self.plan['recipes']['operator']['argv'][-1] = 'timeout'
+        self.freeze()
+        output = self.root / 'interrupted'
+        process = subprocess.Popen([sys.executable, str(LEAF / 'scripts/run_plan.py'), str(self.plan_file),
+            '--plan-sha256', self.sha, '--run-id', 'synthetic-run', '--out', str(output)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            deadline = time.monotonic() + 8
+            pid_file = self.counter.with_suffix('.pid')
+            while not pid_file.exists() and process.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue(pid_file.exists(), 'worker did not start')
+            child_pid = int(pid_file.read_text())
+            process.send_signal(signal.SIGINT)
+            _, error = process.communicate(timeout=10)
+            self.assertEqual(process.returncode, 130, error)
+            with self.assertRaises(ProcessLookupError):
+                os.kill(child_pid, 0)
+            self.assertEqual(json.loads((output / 'execution-receipts.json').read_text())['records'], [])
+        finally:
+            if process.poll() is None:
+                process.send_signal(signal.SIGINT)
+                process.communicate(timeout=10)
 
 
 if __name__ == '__main__':

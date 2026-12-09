@@ -30,18 +30,31 @@ def argv(value):
 
 
 def relocate(records, source_root, output, prefix):
-    """Copy only explicitly referenced evidence, retaining its recorded digest."""
+    """Reuse immutable in-run artifacts; import external evidence once per file."""
     result = json.loads(json.dumps(records))
+    relocated = {}
     for record in result:
         for entry in record.get('evidence', []):
             original = coverage.local_path(source_root, entry['path'])
-            relative = (Path(prefix) / entry['path']).as_posix()
-            target = coverage.local_path(output, relative)
-            if original.is_file():
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if original != target:
-                    shutil.copyfile(original, target)
+            if original not in relocated:
+                if original.is_relative_to(output) and original.is_file():
+                    relative, mode = original.relative_to(output).as_posix(), 'existing'
+                else:
+                    relative = (Path(prefix) / entry['path']).as_posix()
+                    target = coverage.local_path(output, relative)
+                    mode = 'missing'
+                    if original.is_file():
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        try:
+                            os.link(original, target)
+                            mode = 'hardlink'
+                        except OSError:
+                            shutil.copyfile(original, target)
+                            mode = 'copy'
+                relocated[original] = relative, mode
+            relative, mode = relocated[original]
             entry['path'] = relative
+            entry['storage_mode'] = mode
     return result
 
 
@@ -104,13 +117,14 @@ def run(plan_path, expected_sha256, output, run_id, receipts_path=None, max_retr
 
     initial = (coverage.read_json(receipts_path) if receipts_path else
                dict(schema_version=1, run_id=run_id, plan_sha256=expected_sha256, records=[]))
+    hash_cache = {}
     # Validate the full contract before running any user-provided command.
     import tempfile
     with tempfile.TemporaryDirectory() as directory:
         probe = Path(receipts_path).resolve() if receipts_path else Path(directory) / 'receipts.json'
         if receipts_path is None:
             save(probe, initial)
-        coverage.check(plan_path, probe, expected_sha256, run_id)
+        coverage.check(plan_path, probe, expected_sha256, run_id, file_cache=hash_cache)
     output.mkdir(parents=True, exist_ok=False)
     source_root = Path(receipts_path).resolve().parent if receipts_path else output
     save(output / 'initial-receipts.json', initial)
@@ -122,7 +136,7 @@ def run(plan_path, expected_sha256, output, run_id, receipts_path=None, max_retr
     save(output / 'attempts.json', attempts)
     previous_failures = {}
     for round_index in range(max_retries + 1):
-        checked = coverage.check(plan_path, target, expected_sha256, run_id)
+        checked = coverage.check(plan_path, target, expected_sha256, run_id, file_cache=hash_cache)
         if checked['status'] == 'PASS':
             break
         groups = {}
@@ -172,7 +186,7 @@ def run(plan_path, expected_sha256, output, run_id, receipts_path=None, max_retr
                         if set(emitted_slots) != set(pending) or len(emitted_slots) != len(pending):
                             raise ValueError('recipe must return exactly the requested execution slots')
                         # Validate statuses, outputs, hashes and paths before importing evidence.
-                        coverage.check(plan_path, attempt / 'receipt.json', expected_sha256, run_id)
+                        coverage.check(plan_path, attempt / 'receipt.json', expected_sha256, run_id, file_cache=hash_cache)
                         records = relocate(records, attempt, output, attempt.relative_to(output).as_posix() + '/evidence')
                     except (ValueError, OSError, KeyError, TypeError) as failure:
                         error, records = str(failure), []
@@ -194,7 +208,7 @@ def run(plan_path, expected_sha256, output, run_id, receipts_path=None, max_retr
             attempts.append(receipt)
             save(output / 'attempts.json', attempts)
             # Repeated identical execution failures stop this run instead of looping to a lucky result.
-            now = coverage.check(plan_path, target, expected_sha256, run_id)
+            now = coverage.check(plan_path, target, expected_sha256, run_id, file_cache=hash_cache)
             failures = [(issue['kind'], issue['detail']) for issue in now['issues']
                         if (tuple(issue[field] for field in coverage.ITEM_KEY), issue['iteration']) in pending]
             signature = json.dumps(failures, sort_keys=True)
@@ -206,6 +220,7 @@ def run(plan_path, expected_sha256, output, run_id, receipts_path=None, max_retr
                 break
         if stop:
             break
+    # Final acceptance of coverage always rereads evidence without the session cache.
     checked = coverage.check(plan_path, target, expected_sha256, run_id)
     coverage.write_report(output / 'coverage', checked)
     return checked

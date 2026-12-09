@@ -282,6 +282,46 @@ class ReplayTests(unittest.TestCase):
         self.assertIn("does not advertise --bm_device", result.stderr)
         self.assertFalse((unsupported / "console.log").exists())
 
+    def test_gm_initialization_setting_is_preserved_and_checked(self):
+        package = make_package(self.tmp)
+        path = package / 'repro.json'
+        manifest = json.loads(path.read_text())
+        for size in (0, 128):
+            manifest['gm_init_megabytes'] = size
+            path.write_text(json.dumps(manifest))
+            atk = mock_atk(self.tmp, data_argv=['--gm_init_flag', str(size)],
+                           help_output='--gm_init_flag INTEGER')
+            output = self.tmp / ('gm-' + str(size))
+            done = run(package, output, atk)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(json.loads((output / 'execution.json').read_text())['argv'][-2:],
+                             ['--gm_init_flag', str(size)])
+        for index, invalid in enumerate((True, -1, 1.5, '128')):
+            manifest['gm_init_megabytes'] = invalid
+            path.write_text(json.dumps(manifest))
+            output = self.tmp / ('invalid-gm-' + str(index))
+            done = run(package, output, atk)
+            self.assertEqual(done.returncode, 2)
+            self.assertIn('gm_init_megabytes', done.stderr)
+            self.assertFalse(output.exists())
+        manifest['gm_init_megabytes'] = 128
+        path.write_text(json.dumps(manifest))
+        done = run(package, self.tmp / 'unsupported-gm', mock_atk(self.tmp, help_output='--other-option'))
+        self.assertEqual(done.returncode, 2)
+        self.assertIn('does not advertise --gm_init_flag', done.stderr)
+        manifest['save_report_json'] = True
+        path.write_text(json.dumps(manifest))
+        expected = ['--gm_init_flag', '128', '--save_report_json']
+        done = run(package, self.tmp / 'json-report', mock_atk(self.tmp, data_argv=expected,
+                   help_output='--gm_init_flag INTEGER\n--save_report_json'))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for index, invalid in enumerate((0, 'true', None)):
+            manifest['save_report_json'] = invalid
+            path.write_text(json.dumps(manifest))
+            done = run(package, self.tmp / ('invalid-report-' + str(index)), mock_atk(self.tmp))
+            self.assertEqual(done.returncode, 2)
+            self.assertIn('save_report_json', done.stderr)
+
     def test_rejects_untyped_benchmark_and_repeat_values(self):
         package = make_package(self.tmp)
         path = package / "repro.json"
