@@ -48,6 +48,10 @@ python3 scripts/dma.py run --out runs/dma --cards all \
 
 1. `bandwidth.csv`、`bandwidth.md`，附可执行复现命令、case 参数和脚本归档，区分完整、失败、不支持和中断。
 2. 清晰可读的 `topology.svg`、概览图及 `topology-evidence.md`；包括 NIC/NVMe，概览折叠公开精确成员，完整树不丢节点，命令可追到 stdout/stderr 与哈希。
-3. 离线 `report.html`：怀疑 → 区分性实验 → 证据 → 决策 → 限制；结论分 measured/derived/inferred/unknown。仓内 replay 为真实历史脱敏数据，保留 historical_replay 标记，不能写成本轮新实测；模板或合成测试不作为硬件证据。
+3. 离线 `report.html`：怀疑 → 区分性实验 → 证据 → 决策 → 限制；结论分 measured/derived/inferred/unknown。仓内 replay 只提供独立构造的合成样例，必须标记 synthetic_fixture 和非实测；合成数据不进入真实硬件因果确认。
 
 交付前检查图中节点/父子边与采集数据一致、CSV 与原始 sample 可重算、复现记录不含口令或真实认证信息。源码候选命中、硬件配置未读到、PMU 不支持等限制保留在最终报告。
+
+## 公开发布边界
+
+真实采集、运行报告和拓扑保留在用户私有输出中。隐藏 IP、序列号或改名 BDF 仍会保留连接关系，不能据此将数据放入公开 PR。公开示例只用从零构造的虚构数据；不包含真实设备规模、连接、rank→IOM/IIO 归属、性能数值、截图或私有命令输出。公开 PR 默认仅用文字介绍功能与验证方法，不附拓扑图、截图或报告链接；用户明确要求其他公开材料时，按其披露范围处理。发布检查见 [publication.md](references/publication.md)。

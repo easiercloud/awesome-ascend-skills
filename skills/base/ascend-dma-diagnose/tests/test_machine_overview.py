@@ -113,7 +113,7 @@ def node_box(node):
 class MachineOverviewTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.real_topology = json.loads((SKILL / "examples" / "pcie-gen5-pairs.json").read_text(encoding="utf-8"))["topology"]
+        cls.demo_topology = json.loads((SKILL / "examples" / "synthetic-demo.json").read_text(encoding="utf-8"))["topology"]
 
     def render(self, topology):
         text, meta = layout.machine_svg(topology)
@@ -241,22 +241,20 @@ class MachineOverviewTests(unittest.TestCase):
         self.assert_compact(svg, meta)
         self.assert_socket_columns(top, svg)
 
-    def test_redacted_capture_covers_all_16_npus_18_nics_and_6_nvmes(self):
-        top = self.real_topology
-        self.assertEqual(len(kind_bdfs(top, "npu")), 16)
-        self.assertEqual(len(kind_bdfs(top, "nic")), 18)
-        self.assertEqual(len(kind_bdfs(top, "nvme")), 6)
+    def test_invented_demo_keeps_each_declared_endpoint_and_ancestor(self):
+        top = self.demo_topology
         svg, meta = self.render(top)
         self.assert_graph_contract(top, svg, meta)
-        self.assertEqual(len(meta["npu_bdfs"]), 16)
-        self.assertEqual(len(meta["nic_bdfs"]), 18)
-        self.assertEqual(len(meta["nvme_bdfs"]), 6)
+        self.assertEqual(set(meta["npu_bdfs"]),kind_bdfs(top,"npu"))
+        self.assertEqual(set(meta["nic_bdfs"]),kind_bdfs(top,"nic"))
+        self.assertEqual(set(meta["nvme_bdfs"]),kind_bdfs(top,"nvme"))
 
-    def test_redacted_capture_is_compact_and_keeps_socket_columns(self):
-        top = self.real_topology
+    def test_invented_demo_stays_compact_with_a_sparse_socket_id(self):
+        top = self.demo_topology
         svg, meta = self.render(top)
         self.assert_compact(svg, meta)
-        self.assert_socket_columns(top, svg)
+        self.assertEqual({top['devices'][node.get('data-bdf')]['cpu_socket']
+                          for node in elements_with_class(svg,'machine-pci-node')},{7})
 
     def test_missing_parent_is_not_replaced_with_a_root_or_bdf_shortcut(self):
         top = small_topology()

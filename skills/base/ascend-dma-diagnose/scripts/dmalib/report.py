@@ -21,8 +21,9 @@ ASSETS = Path(__file__).resolve().parents[2] / "assets"
 STATUS = {"confirmed": "已确认", "supported": "有证据支持", "refuted": "已反驳", "inconclusive": "未定论",
           "complete": "完成且验证", "unsupported": "不支持", "failed": "失败", "busy": "资源占用",
           "interrupted": "中断", "unvalidated": "尚未验证", "unknown": "未知", "pending": "未完成",
-          "partial": "部分覆盖", "unavailable": "不可用", "not_counted": "未计数"}
+          "synthetic": "合成示例（非实测）", "partial": "部分覆盖", "unavailable": "不可用", "not_counted": "未计数"}
 KNOWLEDGE = {
+    "synthetic": ("全虚构示例", "设备、连接和数值均为人工编造，算术核验不等于硬件验证。"),
     "measured": ("采集 / 实测", "copy-loop 时间与字节、PCI 父子关系、端口当前状态；历史脱敏记录仍受公开证据范围限制。"),
     "derived": ("数值推导", "由采样或结构计算：bytes / wall、并发 / 单卡比、共同上游、Gen1–5 编码容量上界。"),
     "inferred": ("解释 / 推断", "机制解释、因果归因或按设备类别推定角色；匹配实验可加强它，不等于直接读到了内部物理结构。"),
@@ -108,11 +109,11 @@ def _knowledge(kind):
     return f'<span class="knowledge-tag knowledge-{kind}" data-knowledge-kind="{kind}" title="{_h(title)}；完整定义见报告概况">{kind} · {_h(title)}</span>'
 
 
-def _knowledge_legend():
+def _knowledge_legend(synthetic=False):
     return ('<div class="knowledge-legend"><div class="knowledge-intro"><strong>两条独立维度</strong>'
             '<p>来源类型回答“这条信息怎样得到”；实验判断回答“当前对照支持到哪一步”。'
             'inferred 与 confirmed 可以并存：后者是本轮实验决策，不把推断变成直接测量。</p></div>' +
-            "".join(f'<div>{_knowledge(kind)}<p>{_h(description)}</p></div>' for kind, (_, description) in KNOWLEDGE.items()) + '</div>')
+            "".join(f'<div>{_knowledge(kind)}<p>{_h(description)}</p></div>' for kind, (_, description) in KNOWLEDGE.items() if (kind in ('synthetic','derived','unknown') if synthetic else kind!='synthetic')) + '</div>')
 
 
 def _finding_kind(item):
@@ -382,7 +383,7 @@ def _cpu_context(topology):
 
 BANDWIDTH_FIELDS = ["host", "case_id", "status", "validated", "memory", "mode", "backend", "cards", "rank", "bdf",
                     "physical_id", "mapping_verified", "direction", "card_GBs", "group_total_GBs", "group_H2D_GBs",
-                    "group_D2H_GBs", "cpu_node", "memory_node", "raw_path", "receipt_path", "remarks"]
+                    "group_D2H_GBs", "cpu_node", "memory_node", "raw_path", "receipt_path", "remarks", "measurement_kind", "arithmetic_verified"]
 
 
 def bandwidth_rows(topology, results):
@@ -392,7 +393,10 @@ def bandwidth_rows(topology, results):
     for result in results:
         case, summary = result.get("case") or {}, result.get("summary") or {}
         status = result.get("status", "unknown")
-        verified = status == "complete" and summary.get("verified") is True and result.get("validated", True) is not False
+        synthetic = result.get("measurement_kind") == "synthetic_fixture" or summary.get("measurement_kind") == "synthetic_fixture"
+        demo = synthetic and status == "synthetic" and summary.get("arithmetic_verified") is True and summary.get("verified") is False
+        verified = not synthetic and status == "complete" and summary.get("verified") is True and result.get("validated", True) is not False
+        visible = verified or demo
         case_id = str(case.get("id", summary.get("case_id", "unknown")))
         cards = case.get("cards", summary.get("cards", []))
         values = summary.get("card_GBs") or {}
@@ -403,21 +407,22 @@ def bandwidth_rows(topology, results):
             direction = case.get("directions", {}).get(str(rank))
             directions = summary.get("direction_GBs") or {}
             rows.append(dict(host=topology.get("host"), case_id=case_id,
-                             status=status if status != "complete" or verified else "unvalidated", validated=verified,
+                             status="synthetic" if synthetic else status if status != "complete" or verified else "unvalidated", validated=verified,
+                             measurement_kind=result.get("measurement_kind", summary.get("measurement_kind", "hardware")), arithmetic_verified=bool(demo or verified),
                              memory=case.get("memory"), mode=case.get("mode"), backend=case.get("backend"),
                              cards=",".join(str(card) for card in cards), rank=rank, bdf=item.get("bdf"),
                              physical_id=item.get("physical_id"), mapping_verified=item.get("mapping_verified"),
-                             direction=direction, card_GBs=_finite(values.get(str(rank))) if verified else None,
-                             group_total_GBs=_finite(summary.get("total_GBs")) if verified else None,
-                             group_H2D_GBs=_finite(directions.get("H2D")) if verified else None,
-                             group_D2H_GBs=_finite(directions.get("D2H")) if verified else None,
+                             direction=direction, card_GBs=_finite(values.get(str(rank))) if visible else None,
+                             group_total_GBs=_finite(summary.get("total_GBs")) if visible else None,
+                             group_H2D_GBs=_finite(directions.get("H2D")) if visible else None,
+                             group_D2H_GBs=_finite(directions.get("D2H")) if visible else None,
                              cpu_node=case.get("cpu_node"), memory_node=case.get("memory_node"),
                              raw_path=result.get("raw_path"), receipt_path=result.get("receipt_path"),
                              remarks=(("HD 为 H2D+D2H 独立 buffer 合计字节 / 共同完成 wall；" +
                                        ("pinned 两条 device streams" if case.get("memory") == "pinned" else
                                         "pageable 两条 host 同步线程" if case.get("memory") == "pageable" else "copy 协议见 worker_meta"))
                                       if direction == "HD" else "") +
-                             ("" if verified else "; 未完成或未通过验证，不用于带宽结论")))
+                             ("; SYNTHETIC 合成示例，仅核验算术，不用于硬件结论" if demo else "" if verified else "; 未完成或未通过验证，不用于带宽结论")))
     return rows
 
 
@@ -444,7 +449,7 @@ def _bandwidth_html(rows):
             bar = f'<div class="meter"><span style="width:{max(0, min(100, value / maximum * 100)):.1f}%"></span></div>' if value is not None else ""
             table.append(f'<td class="num bar-cell">{_fmt(value)} <span class="quiet">{_h(row.get("direction", ""))}</span>{bar}</td>')
         table.append(f'<td>{_raw_link(first["raw_path"], "JSONL")} · {_raw_link(first["receipt_path"], "receipt")}</td></tr>')
-    return "".join(table) + '</tbody></table></div><p class="fine-print">条形只比较本报告已验证的每卡实测值，不代表理论容量利用率。HD 为双向合计；无法从合计量猜测每个方向各占一半。</p>'
+    return "".join(table) + '</tbody></table></div><p class="fine-print">条形显示已验证实测值或明确标记的合成示例数值；合成数值没有硬件性能含义，也不代表理论容量利用率。HD 为双向合计；无法从合计量猜测每个方向各占一半。</p>'
 
 
 def _findings(analysis, evidence):
@@ -711,6 +716,8 @@ def _write_bandwidth(out, rows):
              "pinned uses two device streams; pageable uses two synchronous host threads. "
              "Group total uses concurrent timing; it is not the sum of per-card medians.", "",
              "| " + " | ".join(fields) + " |", "| " + " | ".join("---" for _ in fields) + " |"]
+    if any(row.get("measurement_kind")=="synthetic_fixture" for row in rows):
+        lines.insert(2,"SYNTHETIC / 合成示例：编造的数值，仅核验算术，不代表硬件测量。\n")
     for row in rows:
         lines.append("| " + " | ".join(_fmt(row.get(key), 4) if key.endswith("GBs") else _md(row.get(key) if row.get(key) is not None else "—") for key in fields) + " |")
     (out / "bandwidth.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -733,7 +740,7 @@ def _reproduction_lines(out, topology, results):
              "and sanitized reproduction cases; keep the original evidence unchanged and choose a fresh output directory.", "",
              *_fence("./reproduce.sh reproduced-NEW", "bash"), ""]
     if replay:
-        lines.extend(["This archive is a historical replay: ./reproduce.sh replays the recorded input and does not make new NPU measurements. "
+        lines.extend(["This archive is an offline replay: ./reproduce.sh replays the declared input origin (synthetic or private historical data) and does not make new NPU measurements. "
                       "To measure another machine, run the skill's fresh collection/admission flow instead of reusing archived BDFs.", ""])
     else:
         lines.extend(["The archived topology is for reproducing on this same machine only; verify that runtime logical IDs still map "
@@ -802,9 +809,10 @@ def render(out, topology, results, analysis, *, fleet=None):
     (out / "topology.svg").write_text(full_svg, encoding="utf-8")
     (out / "topology-overview.svg").write_text(overview_svg, encoding="utf-8")
     (out / "topology-machine.svg").write_text(machine_svg, encoding="utf-8")
+    synthetic = topology.get("provenance", {}).get("data_origin") == "synthetic"
     rows = bandwidth_rows(topology, results)
     _write_bandwidth(out, rows)
-    (out / "topology-evidence.md").write_text(_topology_markdown(topology, evidence, graphs), encoding="utf-8")
+    (out / "topology-evidence.md").write_text(("# 合成示例：全虚构结构，未执行采集命令\n\n" if synthetic else "") + _topology_markdown(topology, evidence, graphs), encoding="utf-8")
     command_lines = ["# Commands and reproduction", "", "The following argv were recorded by collection; this report did not execute them.", "",
                      "## New machine: collect fresh BDF and device mappings", "",
                      "Do not reuse an archived topology/BDF map on a different machine. Source that machine's CANN environment, "
@@ -832,7 +840,10 @@ def render(out, topology, results, analysis, *, fleet=None):
                (f"{len(tested & logical_ids)} / {len(logical_ids)}" if logical_ids else "—", "有验证样本 / 已识别逻辑ID")]
     overview = '<div class="stats">' + "".join(f'<div class="stat"><div class="value">{_h(value)}</div><div class="label">{_h(label)}</div></div>' for value, label in metrics) + '</div>'
     provenance = topology.get("provenance") or {}
-    if provenance.get("replay_is_new_measurement") is False:
+    if synthetic:
+        overview += ('<div class="callout"><strong>全虚构合成示例 / SYNTHETIC — 非硬件实测。</strong> '
+                     '全部设备、连接和数值均为人工编造。仅演示导入、算术和界面；硬件验证覆盖为零，不生成实机因果结论。</div>')
+    elif provenance.get("replay_is_new_measurement") is False:
         overview += ('<div class="callout"><strong>历史数据脱敏重放，非本次新实测。</strong> '
                      '保留原始采样的时序、字节和吞吐，以及脱敏 PCI 结构。原始命令 stdout/stderr 未公开，'
                      '公开证据范围为脱敏结构化记录；不能把这份示例当作新机器的验收结果。</div>')
@@ -861,7 +872,7 @@ def render(out, topology, results, analysis, *, fleet=None):
     title = str(topology.get("host") or analysis.get("host") or "Ascend 主机")
     slots = dict(TITLE=_h(title), SUBTITLE=_h((topology.get("cpu") or {}).get("model_name") or "CPU 型号未采集"),
                  COLLECTED=_h(topology.get("collected_at")), CSS=(assets / "report.css").read_text(encoding="utf-8"),
-                 JS=(assets / "report.js").read_text(encoding="utf-8"), OVERVIEW=overview + _knowledge_legend(), CPU_CONTEXT=_cpu_context(topology),
+                 JS=(assets / "report.js").read_text(encoding="utf-8"), OVERVIEW=overview + _knowledge_legend(synthetic), CPU_CONTEXT=_cpu_context(topology),
                  OVERVIEW_SVG=_inline_svg(overview_svg, "overview"), FULL_SVG=_inline_svg(full_svg, "full"),
                  MACHINE_SVG=_inline_svg(machine_svg, "machine"),
                  FOCUS_SVG=focus_svg, FOCUS_TEMPLATES=focus_templates, ROOT_NAVIGATOR=root_navigator,
@@ -874,8 +885,10 @@ def render(out, topology, results, analysis, *, fleet=None):
                  DATA=_script_json(dict(graphs=graphs, focus=focus, search=search)))
     template = (assets / "report.html").read_text(encoding="utf-8")
     html = re.sub(r"\{\{([A-Z_]+)\}\}", lambda match: slots[match[1]], template)
+    if synthetic:
+        html=html.replace(_knowledge("measured"),_knowledge("synthetic"))
     (out / "report.html").write_text(html, encoding="utf-8")
-    metadata = dict(schema_version="1.0", generated_at=dt.datetime.now(dt.timezone.utc).isoformat(),
+    metadata = dict(schema_version="1.0", data_origin="synthetic" if synthetic else "recorded", generated_at=dt.datetime.now(dt.timezone.utc).isoformat(),
                     host=topology.get("host"), graphs=graphs, focus=focus, result_statuses=[dict(case=(r.get("case") or {}).get("id"),
                     status=r.get("status"), raw_path=r.get("raw_path"), receipt_path=r.get("receipt_path")) for r in results],
                     input_sha256={"topology": sha256(_json(topology).encode()).hexdigest(),

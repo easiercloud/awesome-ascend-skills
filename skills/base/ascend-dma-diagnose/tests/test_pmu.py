@@ -74,7 +74,7 @@ class PmuTests(unittest.TestCase):
             path.write_bytes(data)
         msm = add("0000:00:03.0", device="0x09a6")
         # The intentionally scrambled buses prove the PMON ID is not sorted rank.
-        buses = {1: 0x39, 2: 0x1f, 3: 0x2c, 4: 0x46}
+        buses = {1: 0x8d, 2: 0x53, 3: 0xd1, 4: 0x72}
         regs, valid = [0] * 8, 0
         for sad, bus in buses.items():
             valid |= 1 << sad
@@ -94,7 +94,7 @@ class PmuTests(unittest.TestCase):
             rows, state = pmu.static_io_mapping(topo, sysfs_root=self.sysfs, journal=journal)
         self.assertEqual(state["status"], "complete")
         mapping = {r["root_bus"]: r["unit_id"] for r in rows}
-        self.assertEqual(mapping, {"0000:1f": 3, "0000:2c": 4, "0000:39": 2, "0000:46": 5})
+        self.assertEqual(mapping, {"0000:53": 3, "0000:d1": 4, "0000:8d": 2, "0000:72": 5})
         put(msm, 0x1a0, 0xffffffff)
         rows, state = pmu.static_io_mapping(topo, sysfs_root=self.sysfs, journal=journal)
         self.assertEqual(rows, [])

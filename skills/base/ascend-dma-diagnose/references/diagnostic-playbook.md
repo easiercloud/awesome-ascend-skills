@@ -4,7 +4,7 @@
 
 ## 先把身份和测量条件固定下来
 
-采集所有 PCI functions，而非只抓 NPU 路径。记录 runtime logical ID、physical/chip ID、BDF 和映射来源。单芯片、连续物理 ID、完整且不重排的可见性均已验证时才能用 identity mapping；其余情况需要显式 device map。不能把“可见八设备”写成十六设备机器的“整机全卡”。
+采集所有 PCI functions，而非只抓 NPU 路径。记录 runtime logical ID、physical/chip ID、BDF 和映射来源。单芯片、连续物理 ID、完整且不重排的可见性均已验证时才能用 identity mapping；其余情况需要显式 device map。不能把部分可见的设备集合写成整机全卡。
 
 路径来自实际 sysfs 祖先。分别画 RootBus、Root Port、switch 上下行端口和端点；包含 NIC、NVMe、其他 PCI 设备。RootBus 是 Linux 的逻辑根；多个 Root Port 可归属同一 RootBus，却各有物理链路。跨过哪个 switch 内部层级不能凭 BDF 数值相邻补线。DSN 作为原始字段保留，绝不据此合并 ASIC。
 
@@ -64,6 +64,6 @@ Stream Event 的时间包含队列等待与 host 提交间隙；在 pinned 异�
 
 1. 带宽表保留 memory、backend、mode、card/BDF、direction、CPU/NUMA、每卡与 group rate、验证和失败状态；附命令、case 文件及复现脚本归档。
 2. 完整拓扑图包含全部 PCI functions；概览折叠公开精确成员，标清关联与物理相邻边。`topology-evidence.md` 将每个结论追到命令、原始 stdout/stderr、sysfs 读取、偏移和哈希。
-3. HTML 逐项展示怀疑、预测、实验、原始证据、决策、范围、限制和下一步。Measured、derived、inferred、unknown 分开；合成测试、未完成和 unsupported 不能混入成功测量。仓内 replay 是真实历史脱敏测量，单独保留 historical_replay 来源与公开证据缺失边界，不能计作本轮新测。
+3. HTML 逐项展示怀疑、预测、实验、原始证据、决策、范围、限制和下一步。Measured、derived、inferred、unknown 分开；合成测试、未完成和 unsupported 不能混入成功测量。仓内 replay 仅为独立构造的合成示例，显式保留 synthetic_fixture 标记，不进入硬件因果确认。真实运行与拓扑仅在用户私有输出中使用，公开提交按 [publication.md](publication.md) 检查。
 
 移到新机器时重新采集设备图和映射，不复用旧 BDF。最终回答明确选择集、三方向结果、最强因果证据、未解决的内部层级和报告入口。

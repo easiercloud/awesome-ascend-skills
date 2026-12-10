@@ -54,6 +54,7 @@ def _cleanup_before_policy_exit(cleanup):
 
 class CaseRunner:
     def __init__(self,out,topology,*,container=None,env_script=None,python='python3',performance='record',timeout=600,wait_idle_timeout=300,idle_stable=15,pmu_enabled=True,resume=False,status=None):
+        if topology.get('provenance',{}).get('data_origin')=='synthetic':raise ValueError('Synthetic examples cannot be used for hardware execution; collect fresh topology')
         self.out=Path(out).resolve();self.out.mkdir(parents=True,exist_ok=True)
         self.topology=topology;self.container=container;self.env_script=env_script;self.python=python
         self.performance=performance;self.timeout=timeout;self.wait_idle_timeout=wait_idle_timeout;self.idle_stable=idle_stable

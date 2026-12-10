@@ -9,7 +9,7 @@
 下面是首次安装到默认 `~/.codex/skills` 的简便方式；设置了 `CODEX_HOME` 时使用 `$CODEX_HOME/skills`。这里只提供命令，不会自动安装软件或修改本机 skill。目标已有同名目录时先比对并保留自己的改动。
 
 ```bash
-git clone --single-branch --branch codex/ascend-dma-diagnose \
+git clone --single-branch --branch codex/ascend-dma-diagnose-upstream \
   https://github.com/easiercloud/awesome-ascend-skills.git awesome-ascend-skills-dma
 cd awesome-ascend-skills-dma
 codex_skills_dir="${CODEX_HOME:-$HOME/.codex}/skills"
@@ -54,7 +54,7 @@ python3 scripts/dma.py run --out runs/dma-full --cards all \
   --modes solo concurrent --backend torch --diagnose --performance require
 ```
 
-这覆盖每个选择设备的 solo，以及选择集的并发三方向、两种 host 内存类型。`all` 按本机发现和验证的映射选择，支持不同设备数量；不是固定八卡。一次请求即可让 agent 继续设计异常对照，CLI 每轮默认追加上限由 `--max-diagnostic-cases` 控制。
+这覆盖每个选择设备的 solo，以及选择集的并发三方向、两种 host 内存类型。`all` 按本机发现和验证的映射选择，设备数量随本机发现结果而定。一次请求即可让 agent 继续设计异常对照，CLI 每轮默认追加上限由 `--max-diagnostic-cases` 控制。
 
 需要激活已有环境或使用现有容器时：
 
@@ -109,26 +109,26 @@ python3 scripts/dma.py run --out runs/acl-control --cards 0 1 \
 
 ## 映射不确定时
 
-多芯片、非连续物理 ID、可见设备重排或输出无法唯一关联时，提供显式 JSON 列表。下面是格式示例，BDF 必须替换为本机实际值：
+多芯片、非连续物理 ID、可见设备重排或输出无法唯一关联时，提供显式 JSON 列表。下面仅演示格式；BDF、设备和 chip 编号均为虚构占位值，硬件运行前必须用本机已核验映射替换：
 
 ```json
 [
-  {"logical_id": 0, "physical_id": 0, "chip_id": 0, "bdf": "0000:03:00.0"},
-  {"logical_id": 1, "physical_id": 0, "chip_id": 1, "bdf": "0000:03:00.0"}
+  {"logical_id": 0, "physical_id": 0, "chip_id": 0, "bdf": "f000:10:00.0"},
+  {"logical_id": 1, "physical_id": 0, "chip_id": 1, "bdf": "f000:10:00.0"}
 ]
 ```
 
-使用 `--device-map /path/to/device-map.json` 传给 `run`/`collect`。上面只演示格式；实际应对齐 backend 的完整可见逻辑设备集合，再用 `--cards` 选测试子集。连续 `0..N-1` 映射会与 Runtime device_count 核对，不能只列两项却仍让 backend 看见十六设备。容器的可见集可能不同于 host 全部物理设备，须明确匹配。相同 BDF 的两个 logical ID 只有在该多芯片映射已确证并显式给出时才接受，不按列表位置猜 chip。跨机器必须重新生成此文件。
+使用 `--device-map /path/to/device-map.json` 传给 `run`/`collect`。上面只演示格式；实际应对齐 backend 的完整可见逻辑设备集合，再用 `--cards` 选测试子集。连续 `0..N-1` 映射会与 Runtime device_count 核对，映射条目须覆盖 backend 的完整可见集合，不能用部分条目代表更多设备。容器的可见集可能不同于 host 全部物理设备，须明确匹配。相同 BDF 的两个 logical ID 只有在该多芯片映射已确证并显式给出时才接受，不按列表位置猜 chip。跨机器必须重新生成此文件。
 
 ## 只采集、生成报告和离线示例
 
 ```bash
 python3 scripts/dma.py collect --out runs/topology-only
 python3 scripts/dma.py report --run runs/dma-full
-python3 scripts/dma.py replay --input examples/pcie-gen5-pairs.json --out runs/replay-example
+python3 scripts/dma.py replay --input examples/synthetic-demo.json --out runs/replay-example
 ```
 
-`collect` 保存本机完整 PCI 树、命令与原始证据；`report` 重校验并渲染已有结果；`replay` 不访问 NPU。仓内 `pcie-gen5-pairs.json` 是真实历史测量的脱敏重放数据，保留原始数值观测和旧版记录格式，不是合成带宽。导入器独立核对样本、字节、时间、内容验证标记及原有汇总，并标为 `measurement_kind=historical_replay`。这可以分析历史结果，但不能称为在当前机器新测；脱敏公开样例未发布逐字原始系统 stdout 或原始私有 receipts，其证据边界仍须保留。
+`collect` 保存本机完整 PCI 树、命令与原始证据；`report` 重校验并渲染已有结果；`replay` 不访问 NPU。仓内 `synthetic-demo.json` 的设备、连接、元数据和数值全部手工构造，没有由真实采集替换标识后导出。导入后的结果、receipt 和报告必须显著标记 `measurement_kind=synthetic_fixture`、合成示例和非实测；合成数值只演示算术、布局与状态处理，不能作为硬件性能或因果结论。私有历史数据可使用保留的 legacy 导入接口，公开仓库不附带真实历史记录。
 
 ## 精确重跑一个 case
 
@@ -141,7 +141,7 @@ python3 scripts/dma.py run-case --topology runs/dma-full/topology.json \
 
 Case 只使用已验证 logical ID。新目录保留旧结果；不要拿一台机器的归档 topology 在另一台直接执行。实际 case 文件名以 `cases/` 内保存的 ID 为准。
 
-`reproduce.sh` 与 `reproduce-kit/` 保留可执行实现，不能替代原来的驱动、CANN 或框架安装。硬件 run 从 `execution-config.json` 带入容器、环境脚本、Python、CPU 策略和超时等执行选项，`reproduce-cases/` 去除已过期的 fleet gate/epoch，再由 `run-case` 执行；仍要核对当前环境与设备身份。历史 replay 生成的复现脚本只再次离线 replay，不启动历史 DMA。输出使用新目录，脚本内的相对路径以归档 run 目录为基准。
+`reproduce.sh` 与 `reproduce-kit/` 保留可执行实现，不能替代原来的驱动、CANN 或框架安装。硬件 run 从 `execution-config.json` 带入容器、环境脚本、Python、CPU 策略和超时等执行选项，`reproduce-cases/` 去除已过期的 fleet gate/epoch，再由 `run-case` 执行；仍要核对当前环境与设备身份。离线 replay 生成的复现脚本只再次离线导入，不启动 DMA。输出使用新目录，脚本内的相对路径以归档 run 目录为基准。
 
 ## 高性能、短烟测和续跑
 
@@ -201,7 +201,7 @@ numactl --hardware
 NPU 间 UB/SYS 等信息不能代替 Host↔NPU DMA 的 PCIe/CPU 路径。沿一张设备的真实 sysfs 祖先逐端口查看时，不预设固定三级 switch：
 
 ```bash
-bdf=0000:03:00.0
+bdf=f000:10:00.0  # 虚构占位值，替换为本机已核验 BDF
 pci_path=$(readlink -f "/sys/bus/pci/devices/$bdf")
 while [[ -n "$pci_path" && "$pci_path" != / ]]; do
   node=${pci_path##*/}
@@ -236,9 +236,9 @@ PY
 | `topology.svg`、`topology-overview.svg` | 完整所有 PCI functions 和可读概览，包含 NIC/NVMe |
 | `topology-evidence.md`、`commands.md` | 精确父子关系、命令、stdout/stderr、sysfs 读数和证据来源 |
 | `report.html` | 离线交互报告：假设、对照、证据、决策、范围和限制 |
-| `reproduce.sh`、`cases/`、`reproduce-cases/`、`reproduce-kit/` | Case/实现/执行配置归档；硬件 run 与历史 replay 各按自身协议在新目录复现 |
+| `reproduce.sh`、`cases/`、`reproduce-cases/`、`reproduce-kit/` | Case/实现/执行配置归档；硬件 run 与离线 replay 各按自身协议在新目录复现 |
 | `raw/`、`commands.jsonl`、PMU receipts | 原始证据和哈希，不以表格覆盖原始结果 |
 
 空白/unknown/unsupported 不等于零带宽。HD 为 H+D 合计，不能与单向容量混用；group total 使用共同窗口。PMU 平台与单位限制见 [pmu-platforms.md](pmu-platforms.md)。
 
-已验证范围、真实运行与限制见 [validation.md](validation.md)。
+公开验收方法与范围见 [validation.md](validation.md)；发布材料按 [publication.md](publication.md) 检查。

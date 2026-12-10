@@ -84,14 +84,19 @@ def calibrate_io(topology,result,out):
 def load_results(out):
     out=Path(out);items=read_json(out/'results.json') if (out/'results.json').exists() else []
     verified=[]
-    from .replay import validate_legacy
+    from .replay import validate_legacy,validate_synthetic_records
     for row in items:
         row=copy.deepcopy(row)
-        if row.get('status')=='complete':
+        if row.get('status') in ('complete','synthetic'):
             try:
                 raw=(out/row['raw_path']).resolve();raw.relative_to(out.resolve())
                 receipt=read_json(child_path(out,row['receipt_path']))
                 if receipt.get('raw_sha256')!=digest(raw):raise ValueError('Raw measurement hash differs from receipt')
+                if row.get('measurement_kind')=='synthetic_fixture' or receipt.get('measurement_kind')=='synthetic_fixture':
+                    case,summary=validate_synthetic_records([json.loads(line) for line in raw.read_text().splitlines()])
+                    row.update(case=case,status='synthetic',summary=summary,measurement_kind='synthetic_fixture',hardware_verified=False,arithmetic_verified=True,pmu=None)
+                    verified.append(row);continue
+                if row.get('status')=='synthetic':raise ValueError('Synthetic record lacks explicit origin')
                 if row.get('measurement_kind')=='historical_replay':
                     case,summary=validate_legacy([json.loads(line) for line in raw.read_text().splitlines()]);row['case']=case
                 else:
@@ -144,7 +149,9 @@ def render_run(out):
     code=read_json(out/'code-inspection.json') if (out/'code-inspection.json').exists() else {}
     analysis=analyze(topology,results,evidence=code.get('matches',[]))
     if code.get('warnings'):analysis['limitations'].extend(code['warnings'])
-    if topology.get('provenance',{}).get('replay_is_new_measurement') is False:
+    if topology.get('provenance',{}).get('data_origin')=='synthetic':
+        analysis['limitations'].insert(0,'全虚构合成示例：设备、连接及数值均为程序编造，不表示任何真实机器或硬件测量。')
+    elif topology.get('provenance',{}).get('replay_is_new_measurement') is False:
         analysis['limitations'].insert(0,'这是历史实测的脱敏离线重放；本次没有执行任何硬件测量。')
     atomic_json(out/'analysis.json',analysis);atomic_json(out/'results.json',results)
     reproduce_kit(out,replay=(out/'replay-source.json').exists())

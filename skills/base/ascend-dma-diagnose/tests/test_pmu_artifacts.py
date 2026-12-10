@@ -16,39 +16,39 @@ from test_benchmark import fixture
 
 def artifacts(root):
     case,source=fixture(directions={'2':'H2D','5':'H2D'})
-    case.update(id='single-iom3',mode='solo',cards=[2],directions={'2':'H2D'})
+    case.update(id='fake-single-counter',mode='solo',cards=[5],directions={'5':'H2D'})
     meta=copy.deepcopy(source[0]);meta['case']=case
-    meta['device_map']=[entry for entry in meta['device_map'] if entry['logical_id']==2]
-    records=[meta]+[copy.deepcopy(row) for row in source if row.get('rank')==2]
+    meta['device_map']=[entry for entry in meta['device_map'] if entry['logical_id']==5]
+    records=[meta]+[copy.deepcopy(row) for row in source if row.get('rank')==5]
     groups,summary=benchmark._calculate(case,meta['device_map'],records)
     records+=groups+[summary]
     (root/'results').mkdir(parents=True,exist_ok=True);(root/'receipts').mkdir(exist_ok=True)
-    raw=root/'results/single-iom3.jsonl';raw.write_text(''.join(json.dumps(row)+'\n' for row in records))
+    raw=root/'results/fake-single-counter.jsonl';raw.write_text(''.join(json.dumps(row)+'\n' for row in records))
     base=root/'attempts/one-attempt/pmu';target=base/'pmu';target.mkdir(parents=True)
     stdout=target/'trace.csv';stderr=target/'trace.stderr';discovery=target/'trace.discovery.json'
-    count=int(sum(row['bytes'] for row in records if row['type']=='sample')*1.0243/128)
-    stdout.write_text(f'0.2;CPU0;{count};;iom3_local_read;200000000;100.00;;\n0.4;CPU0;{count};;iom3_local_read;200000000;100.00;;\n')
+    count=int(sum(row['bytes'] for row in records if row['type']=='sample')*1.125/128)
+    stdout.write_text(f'0.2;CPU0;{count};;iom1_local_read;200000000;100.00;;\n0.4;CPU0;{count};;iom1_local_read;200000000;100.00;;\n')
     stderr.write_bytes(b'');atomic_json(discovery,{'source':'unit fixture; not a hardware probe'})
     original={'status':'complete','raw_path':'pmu/trace.csv','stderr_path':'pmu/trace.stderr',
         'discovery_path':'pmu/trace.discovery.json','cpu_sockets':{'0':0},
         'sha256':{'stdout':digest(stdout),'stderr':digest(stderr)},
-        'events':[{'name':'iom3_local_read','event':'unit-fixture-iom3','unit_kind':'IOM','unit_id':3,
+        'events':[{'name':'iom1_local_read','event':'unit-fixture-iom1','unit_kind':'IOM','unit_id':1,
                    'bytes_per_count':64,'count_unit':'count','direction':'local_read','source':'unit fixture'}]}
     original_path=target/'trace.receipt.json';atomic_json(original_path,original)
     inline={**copy.deepcopy(original),'receipt_path':'/old-remote/run/attempts/one-attempt/pmu/pmu/trace.receipt.json',
             'summary':pmu.summarize(original_path)}
     inline['summary']['raw_path']='/old-remote/run/attempts/one-attempt/pmu/pmu/trace.csv'
     controller={'case_id':case['id'],'status':'complete','exit_code':0,'interrupted':False,
-        'attempt_path':'attempts/one-attempt','raw_path':'results/single-iom3.jsonl','raw_sha256':digest(raw),
+        'attempt_path':'attempts/one-attempt','raw_path':'results/fake-single-counter.jsonl','raw_sha256':digest(raw),
         'case_hash':digest(case),'pmu':copy.deepcopy(inline)}
-    controller_path=root/'receipts/single-iom3.json';atomic_json(controller_path,controller)
-    result={'case':case,'status':'complete','summary':summary,'raw_path':'results/single-iom3.jsonl',
-            'receipt_path':'receipts/single-iom3.json','pmu':inline}
+    controller_path=root/'receipts/fake-single-counter.json';atomic_json(controller_path,controller)
+    result={'case':case,'status':'complete','summary':summary,'raw_path':'results/fake-single-counter.jsonl',
+            'receipt_path':'receipts/fake-single-counter.json','pmu':inline}
     atomic_json(root/'results.json',[result])
     entry=meta['device_map'][0]
     topo={'host':'unit-no-hardware','npu_devices':[entry], 'cpu':{'vendor':'fixture','model':1},
         'devices':{entry['bdf']:{'kind':'npu','parent_bdf':'0000:01:00.0','root_bus':'0000:00',
-            'root_port_bdf':'0000:00:01.0','numa_node':0,'cpu_socket':0,'vendor_id':'0x19e5','device_id':'0x0001',
+            'root_port_bdf':'0000:00:01.0','numa_node':0,'cpu_socket':0,'vendor_id':'0xffff','device_id':'0xbeef',
             'link':{'current_speed_gt_s':32,'current_width':16}}}}
     return case,result,controller,topo,base,original_path
 
@@ -66,7 +66,7 @@ class PMUArtifactTests(unittest.TestCase):
             self.assertEqual(disk.read_bytes(),before);self.assertEqual(result['pmu'],inline_before)
             checked=verified_pmu(normalized,root)
             self.assertEqual(checked['artifact_integrity']['status'],'verified')
-            self.assertEqual(pmu.summarize(disk)['metrics'][0]['unit_id'],3)
+            self.assertEqual(pmu.summarize(disk)['metrics'][0]['unit_id'],1)
 
     def test_missing_or_escaping_artifacts_are_not_fabricated(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -90,7 +90,7 @@ class PMUArtifactTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);_,result,_,_,base,_=artifacts(root)
             result['pmu']['summary']['metrics'][0]['unit_id']=99
-            self.assertEqual(verified_pmu(result['pmu'],root,base=base)['summary']['metrics'][0]['unit_id'],3)
+            self.assertEqual(verified_pmu(result['pmu'],root,base=base)['summary']['metrics'][0]['unit_id'],1)
 
     def test_legacy_load_relocates_existing_files_and_calibration_checks_archive_hashes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -99,8 +99,8 @@ class PMUArtifactTests(unittest.TestCase):
             self.assertEqual(loaded['status'],'complete')
             self.assertEqual(loaded['pmu']['artifact_path_scope'],'run_directory')
             campaign.calibrate_io(topo,loaded,root)
-            self.assertEqual(topo['io_mapping'][0]['unit_id'],3)
-            self.assertAlmostEqual(topo['io_mapping'][0]['bytes_to_timed_DMA_ratio'],1.0243,places=4)
+            self.assertEqual(topo['io_mapping'][0]['unit_id'],1)
+            self.assertAlmostEqual(topo['io_mapping'][0]['bytes_to_timed_DMA_ratio'],1.125,places=4)
             (root/loaded['pmu']['stderr_path']).write_text('different stderr')
             fresh=copy.deepcopy(topo);fresh['io_mapping']=[]
             campaign.calibrate_io(fresh,loaded,root)
@@ -121,7 +121,7 @@ class PMUArtifactTests(unittest.TestCase):
                 self.assertTrue(resumed['resumed']);self.assertEqual(resumed['pmu']['status'],'complete')
                 fresh=copy.deepcopy(topo);fresh['io_mapping']=[]
                 campaign.calibrate_io(fresh,resumed,root)
-                self.assertEqual(fresh['io_mapping'][0]['unit_id'],3)
+                self.assertEqual(fresh['io_mapping'][0]['unit_id'],1)
                 (root/resumed['pmu']['raw_path']).write_text('corrupt')
                 self.assertIsNone(runner._resumable(case))
             finally:runner.close()

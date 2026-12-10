@@ -52,7 +52,7 @@ def _rates(result):
 def _valid(results):
     valid=[]
     for row in results:
-        if row.get('status')!='complete':continue
+        if row.get('status')!='complete' or row.get('measurement_kind')=='synthetic_fixture' or row.get('summary',{}).get('measurement_kind')=='synthetic_fixture':continue
         summary=row.get('summary',{})
         if summary.get('verified') is not True:
             continue
@@ -125,6 +125,10 @@ def _case_record(case,status,**kwargs):
 
 def analyze(topology,results,*,evidence=None):
     complete=_valid(results);findings=[];hypotheses=[];comparisons=[];limitations=[]
+    if topology.get('provenance',{}).get('data_origin')=='synthetic':
+        return dict(schema_version='1.0',data_origin='synthetic',host=topology.get('host'),findings=[],hypotheses=[],comparisons=[],proposals=[],code_evidence=[],
+            limitations=['全虚构合成示例：算术核验不是硬件测量，不生成实机因果结论或硬件实验计划。'],
+            coverage=dict(requested=len(results),complete=0,excluded=len(results),synthetic=len(results),inventory_cards=[],measured_cards=[],measured_memories=[],measured_directions=[],by_status={'synthetic':len(results)}))
     invalid=[r for r in results if r.get('status')=='complete' and r not in complete]
     if invalid:limitations.append('标记完成但未通过结果结构/数值核验的条目已排除，必须检查原始验收记录。')
     def finding(fid,title,status,claim,refs,scope,limits=None,severity='info',evidence_type='derived'):

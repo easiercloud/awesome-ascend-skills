@@ -1,11 +1,13 @@
 # Data contract v1
 
-Structured JSON/CSV/Markdown files use UTF-8 and decimal GB/s. Raw stdout/stderr are retained byte-for-byte and hashed. This is the shared executable contract. Unknown fields stay null; unavailable measurements never become zero. Record evidence paths relative to their owning run/observation directory. Do not store credentials.
+Structured JSON/CSV/Markdown files use UTF-8 and decimal GB/s. Public fixtures are independently invented; real evidence remains private. Raw stdout/stderr are retained byte-for-byte and hashed. This is the shared executable contract. Unknown fields stay null; unavailable measurements never become zero. Record evidence paths relative to their owning run/observation directory. Do not store credentials.
 
 ## Topology (`topology.json`)
 
+The schema illustration below is wholly fictional and intentionally lacks verified hardware mappings. It discloses no captured machine structure and must not be passed to a hardware benchmark.
+
 ```json
-{"schema_version":"1.0","host":"example-host","collected_at":"ISO8601 UTC","cpu":{"vendor":"GenuineIntel","family":6,"model":173,"architecture":"x86_64","model_name":"...","sockets":2},"numa_nodes":[{"id":0,"cpus":[0],"socket":0,"memory_total_kib":0}],"devices":{"0000:03:00.0":{"bdf":"0000:03:00.0","parent_bdf":"0000:02:00.0","root_bus":"0000:00","numa_node":0,"cpu_socket":0,"kind":"npu","role":"endpoint","name":"Ascend","class_code":"0x120000","vendor_id":"0x19e5","device_id":"0xd806","dsn":null,"link":{"current_speed_gt_s":32,"current_width":16,"max_speed_gt_s":32,"max_width":16},"evidence_refs":[]}},"roots":[{"root_bus":"0000:00","cpu_socket":0,"numa_node":0}],"npu_devices":[{"logical_id":0,"physical_id":0,"bdf":"0000:03:00.0","mapping_verified":true,"mapping_source":"npu-smi"}],"io_mapping":[{"bdf":"0000:03:00.0","socket":0,"unit_kind":"IIO","unit_id":4,"source":"registers","confidence":"observed"}],"commands":[],"warnings":[]}
+{"schema_version":"1.0","host":"synthetic-host","collected_at":"ISO8601 UTC","cpu":{"vendor":"SyntheticVendor","family":null,"model":null,"architecture":"synthetic","model_name":"Synthetic CPU","sockets":null},"numa_nodes":[],"devices":{"f000:10:00.0":{"bdf":"f000:10:00.0","parent_bdf":null,"root_bus":"f000:10","numa_node":null,"cpu_socket":null,"kind":"npu","role":"endpoint","name":"Synthetic NPU","class_code":null,"vendor_id":null,"device_id":null,"dsn":null,"link":{"current_speed_gt_s":null,"current_width":null,"max_speed_gt_s":null,"max_width":null},"evidence_refs":[]}},"roots":[],"npu_devices":[{"logical_id":0,"physical_id":0,"bdf":"f000:10:00.0","mapping_verified":false,"mapping_source":"synthetic_schema_example"}],"io_mapping":[],"commands":[],"warnings":["Synthetic schema illustration; not runnable hardware mapping"]}
 ```
 
 `kind` = npu/nic/nvme/bridge/host/other. `role` = endpoint/root_port/switch_upstream/switch_downstream/bridge/host/other. Parent is the actual immediate PCI ancestor, never guessed from BDF arithmetic. Root-bus and root-port are distinct. DSNs do not merge graph nodes. Include every PCI function, not only NPU ancestors. Multiple logical NPU mappings may require an explicit mapping file if discovery cannot verify them.
@@ -47,13 +49,15 @@ Current hardware JSONL records:
 
 Host pageability and NUMA placement are separate claims. `buffer_placement` retains `address,nbytes,pinned,verification,page_query,numa_maps,requested_node,binding_verified`. With no requested memory binding, binding_verified is null. With a requested binding, it must have successful exact-page evidence, correct page coverage and no page errors; driver EFAULT or only VMA/affinity evidence cannot satisfy it.
 
-Controller statuses include complete/unsupported/failed/busy/interrupted, and only complete+validated cases feed causal conclusions.
+Controller statuses include complete/unsupported/failed/busy/interrupted, and only complete+validated hardware evidence feeds hardware causal conclusions. Synthetic input remains separately labeled and excluded from those conclusions.
 
-## Historical replay
+## Public synthetic replay and private historical import
 
-`replay` currently accepts the explicit `ascend-dma-legacy-redacted-v0` importer format. `examples/pcie-gen5-pairs.json` contains redacted **real historical measurements**, not synthetic rates and not a fresh run on the current hardware. Original numerical observations and legacy JSONL fields are retained. The legacy validator independently reconciles card/repeat coverage, content-verification records, bytes/timings and historical per-card/group summaries.
+`examples/synthetic-demo.json` uses the explicit `ascend-dma-synthetic-v1` format. Devices, ancestry, names, mappings, times and rates are independently invented test data. Nothing in the public example is a renamed or structurally preserved machine capture.
 
-Normalized replay summaries/results/receipts carry `measurement_kind="historical_replay"`; topology provenance sets `replay_is_new_measurement=false`. Legacy raw records can use `run_meta`, older field names and different worker metadata; do not fabricate new `device_buffers` or relabel them as current-schema hardware records. The public redacted input withholds original verbatim system stdout and private execution receipts, and the report must retain this evidence boundary. Reproduction of a replay is another offline import, never an automatic execution of historical DMA.
+Synthetic normalized results, summaries and receipts carry `measurement_kind="synthetic_fixture"`; topology provenance sets `data_origin="synthetic"` and `replay_is_new_measurement=false`. Reports must visibly identify the source as synthetic and non-measured. Synthetic fixtures may exercise parser, arithmetic and rendering code, but cannot enter hardware causal confirmation or appear as measured evidence. Reproduction is another offline import.
+
+The `ascend-dma-legacy-redacted-v0` importer remains available for user-owned private historical archives. Legacy records can use `run_meta`, older field names and different worker metadata; preserve their original protocol and provenance rather than fabricating current `device_buffers`. Real archives and their derived topology, scales, device-to-I/O mappings and precise results stay outside public submissions.
 
 ## Analysis and report
 

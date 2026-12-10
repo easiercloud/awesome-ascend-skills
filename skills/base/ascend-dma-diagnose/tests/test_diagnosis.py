@@ -13,10 +13,17 @@ from dmalib import diagnosis,replay
 class EvidenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        data=json.loads((SKILL/'examples/pcie-gen5-pairs.json').read_text())
-        cls.topo=data['topology'];cls.results=[]
+        data=json.loads((SKILL/'examples/synthetic-demo.json').read_text())
+        # CPU-only algorithm unit input. Public replay keeps verified=False;
+        # these local mocks exercise decision branches without claiming hardware.
+        cls.topo=copy.deepcopy(data['topology']);cls.topo.pop('provenance',None)
+        for mapping in cls.topo['npu_devices']:mapping['mapping_verified']=True
+        cls.results=[]
         for item in data['cases']:
-            case,summary=replay.validate_legacy(item['records'])
+            case,summary=replay.validate_synthetic(item)
+            case['purpose']='unit-algorithm-fixture'
+            summary=copy.deepcopy(summary);summary['verified']=True
+            for key in ('hardware_verified','arithmetic_verified','measurement_kind'):summary.pop(key,None)
             cls.results.append(dict(case=case,summary=summary,status='complete',raw_path='results/'+case['id']+'.jsonl'))
         cls.original=data
 
@@ -29,7 +36,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(len(duplex),2)
         self.assertTrue(all(h['result']=='refuted' for h in duplex))
         self.assertTrue(any(h['id'].startswith('single-duplex-') for h in analysis['hypotheses']))
-        self.assertFalse(any(f['id'].startswith('duplex-evt') for f in findings), 'event on/off mismatch cannot confirm recovery ratio')
+        self.assertFalse(any(f['id'].startswith('duplex-demo-opposed') for f in findings), 'event on/off mismatch cannot confirm recovery ratio')
 
     def test_existing_dimensions_not_repeated_for_unlabelled_event_toggle(self):
         existing={diagnosis._coverage_key(r['case']) for r in self.results}
@@ -55,16 +62,17 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(diagnosis.causal_stop(analysis))
 
     def test_conservation_tampering_is_rejected(self):
-        records=copy.deepcopy(self.original['cases'][0]['records'])
-        next(r for r in records if r['type']=='sample')['bytes']+=64
-        with self.assertRaises(ValueError):replay.validate_legacy(records)
+        item=copy.deepcopy(self.original['cases'][0])
+        item['samples'][0]['bytes']+=64
+        with self.assertRaises(ValueError):replay.validate_synthetic(item)
 
     def test_timing_profile_keeps_submission_and_stream_span_units(self):
-        solo=next(r for r in self.results if r['case']['id']=='evt_s0_HD')
+        solo=next(r for r in self.results if r['case']['id']=='demo-solo-duplex')
         timing=solo['summary']['timing_profile']['0']
         self.assertLess(timing['enqueue_wall_s'],.01)
-        self.assertGreater(timing['final_sync_wall_s'],.5)
-        self.assertGreater(timing['d2h_event_ms'],500)
+        self.assertGreater(timing['final_sync_wall_s'],timing['enqueue_wall_s'])
+        self.assertAlmostEqual(timing['d2h_event_ms']/timing['wall_s'],900)
+        self.assertAlmostEqual(timing['h2d_event_ms']/timing['wall_s'],400)
         self.assertAlmostEqual(timing['wall_s'],timing['enqueue_wall_s']+timing['final_sync_wall_s'],delta=.001)
 
     def test_unknown_pmu_can_probe_rootbus_group_without_inventing_shared_wire(self):
@@ -90,16 +98,16 @@ class EvidenceTests(unittest.TestCase):
         self.assertIsNone(diagnosis.shared_upstream(topo,0,1))
 
     def test_controls_target_the_actual_slow_direction(self):
-        row=copy.deepcopy(next(r for r in self.results if r['case']['id']=='s0_D2H'))
-        row['summary'].update(total_GBs=20,card_GBs={'0':20})
+        row=copy.deepcopy(next(r for r in self.results if r['case']['id']=='demo-solo-out'))
+        row['summary'].update(total_GBs=2,card_GBs={'0':2})
         proposals=diagnosis.plan_followups(self.topo,[row],50)
         for probe in proposals:
             if probe['purpose'] in ('buffer-size','cpu-numa','memory-numa'):
                 self.assertEqual(set(probe['case']['directions'].values()),{'D2H'})
 
     def test_pageable_scaling_also_triggers_controlled_diagnosis(self):
-        solo=copy.deepcopy(next(r for r in self.results if r['case']['id']=='s0_D2H'))
-        group=copy.deepcopy(next(r for r in self.results if r['case']['id']=='p01_D2H'))
+        solo=copy.deepcopy(next(r for r in self.results if r['case']['id']=='demo-solo-out'))
+        group=copy.deepcopy(next(r for r in self.results if r['case']['id']=='demo-common-out'))
         for row in (solo,group):row['case']['memory']='pageable'
         proposals=diagnosis.plan_followups(self.topo,[solo,group],50)
         self.assertTrue(proposals)
@@ -123,7 +131,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(any(f['id'].startswith('path-') for f in analysis['findings']))
 
     def test_backend_difference_is_candidate_not_a_framework_bug_verdict(self):
-        base=copy.deepcopy(next(r for r in self.results if r['case']['id']=='s0_H2D'))
+        base=copy.deepcopy(next(r for r in self.results if r['case']['id']=='demo-solo-in'))
         other=copy.deepcopy(base);other['case'].update(id='acl-control',backend='acl')
         other['summary']['total_GBs']*=1.3
         analysis=diagnosis.analyze(self.topo,[base,other])
@@ -134,7 +142,7 @@ class EvidenceTests(unittest.TestCase):
 
     def test_no_fixed_sixty_gbs_rule_for_gen4(self):
         topo=copy.deepcopy(self.topo)
-        row=copy.deepcopy(next(r for r in self.results if r['case']['id']=='s0_H2D'))
+        row=copy.deepcopy(next(r for r in self.results if r['case']['id']=='demo-solo-in'))
         for bdf in diagnosis.paths(topo)[0]:
             topo['devices'][bdf]['link'].update(current_speed_gt_s=16,current_width=16)
         row['summary'].update(total_GBs=28,card_GBs={'0':28})

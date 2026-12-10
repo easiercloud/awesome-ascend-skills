@@ -462,6 +462,7 @@ def validate_result(path, expected_case=None):
 
 
 def run_case(case, topology, output):
+    if topology.get('provenance',{}).get('data_origin')=='synthetic':raise UnsupportedError('Synthetic examples cannot select or allocate hardware')
     case = normalize_case(case)
     mapping = checked_mapping(case, topology)
     if platform.system() != "Linux" or not hasattr(os, "sched_getaffinity"):

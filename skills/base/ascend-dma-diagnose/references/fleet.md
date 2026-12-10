@@ -52,12 +52,12 @@ CPU governor 默认只记录。指定 `--performance set` 才会临时设置，�
 
 ## 连接包装器
 
-`transport_argv` 替代 SSH 命令，需要接收标准输入中的 bash 脚本，并保留其退出码和标准输出。例如已有的受控跳板工具：
+`transport_argv` 替代 SSH 命令，需要接收标准输入中的 bash 脚本，并保留其退出码和标准输出。例如已有的认证包装器（以下为虚构配置，仅演示参数格式）：
 
 ```json
 {
   "id": "host-through-wrapper",
-  "transport_argv": ["/path/to/welm", "host", "--stdin"],
+  "transport_argv": ["/path/to/authenticated-transport", "--stdin"],
   "workdir": "/tmp/ascend-dma",
   "python": "python3"
 }
@@ -125,3 +125,5 @@ SSH midpoint 的误差界包括连接包装器、进程启动和往返开销。�
 `loop_window_overlap` 每轮先取每台主机全部请求卡的交集 `[max(start), min(end)]`，按 clock offset 转为协调器时间，再计算 `min(end-error) - max(start+error)`。全部请求主机、卡、repeat 完整且每轮保守下界大于零时，顶层 `overlap_status=proven_loop_window_overlap`；缺测或未知误差保留 unproven。它与起跑对齐门槛分别展示，不修改 `synchronization_status`。这些是包含提交/等待的 host 计时循环窗口；校时后的漂移未持续观测，结果以记录的误差界为条件，不证明 engine busy 重叠。
 
 新运行的 `controller-invocation.json`、`hosts-config.json` 和 parameters 保存原始入口、规范主机配置及调度/同步阈值。复现时用新的输出目录与本轮新生成的 gate/token，保留旧归档；原始连接信息按私有证据管理。
+
+所有 hosts 配置、硬件清单、连接关系和运行结果保留在用户私有输出。公开 PR 不附带它们的图、截图或报告链接；仅使用独立构造的合成样例验证协议和展示状态。详见 [publication.md](publication.md)。

@@ -1,6 +1,6 @@
 # CPU、DDR、链路和背景负载的补证
 
-在相应假设成立时选择这些只读检查；保存命令、UTC 时间、返回码和原始输出到该 run。默认采集器已经记录 CPU/socket/NUMA、PCI 父链、端口 current/max、AER 暴露状态和 governor。额外输出可能包含设备序列号；保留在用户的私有报告，公开前脱敏。
+在相应假设成立时选择这些只读检查；保存命令、UTC 时间、返回码和原始输出到该 run。默认采集器已经记录 CPU/socket/NUMA、PCI 父链、端口 current/max、AER 暴露状态和 governor。额外输出可能包含设备身份、规模与连接关系；保留在用户私有报告，不将真实拓扑作为公开样例。发布边界见 [publication.md](publication.md)。
 
 ## CPU 频率与内存配置
 
@@ -33,7 +33,7 @@ BIOS/BMC 只使用用户已有的管理方式和权限读取配置导出；不�
 ## 沿真实 PCI 路径逐跳核验
 
 ```bash
-bdf=0000:03:00.0  # 替换为本机已核验的 NPU BDF
+bdf=f000:10:00.0  # 虚构占位值；替换为本机已核验的 NPU BDF
 path=$(readlink -e "/sys/bus/pci/devices/$bdf") || exit 1
 while [ -n "$path" ] && [ "$path" != / ]; do
   port=${path##*/}

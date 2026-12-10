@@ -143,7 +143,7 @@ def _labels(device, mappings, io_map, compact=False):
     return [_short(line, 35) for line in lines] if compact else lines
 
 
-def svg(topology, overview=False, href_prefix="report.html", compact=False):
+def _render_svg(topology, overview=False, href_prefix="report.html", compact=False):
     """Return (SVG text, graph metadata) with one node per visible PCI function."""
     model = graph(topology, overview)
     nodes, children = model["nodes"], defaultdict(list)
@@ -329,7 +329,7 @@ def focus_pages(topology):
                 note="Focus shows NPU/NIC/NVMe and actual PCI ancestors only. All omitted BDFs remain in full/overview/details; no shortcut edges.")
 
 
-def machine_svg(topology):
+def _render_machine_svg(topology):
     """Compact machine-wide NPU ancestor skeleton plus exact NIC/NVMe inventory.
 
     Only immediate PCI parent edges between explicit cards are drawn. RootBus,
@@ -592,3 +592,28 @@ def machine_svg(topology):
     membership = {key: meta[key] for key in ("npu_bdfs", "context_bdfs", "nic_bdfs", "nvme_bdfs", "omitted_bdfs", "exact_parent_edges")}
     parts.append('<metadata id="machine-membership">' + escape(json.dumps(membership, ensure_ascii=False)) + '</metadata></svg>')
     return "".join(parts), meta
+
+
+def _with_origin_notice(topology, content, metadata):
+    """Standalone demo SVGs must carry their provenance outside the HTML page."""
+    if topology.get('provenance',{}).get('data_origin')!='synthetic':
+        return content,metadata
+    old_height=metadata['height'];new_height=old_height+34
+    import re
+    content=re.sub(r'viewBox="([^"]+)"',lambda m:'viewBox="'+' '.join(m[1].split()[:3]+[str(new_height)])+'"',content,count=1)
+    content=re.sub(r'(<svg\b[^>]*?)height="[^"]+"',lambda m:m[1]+'height="'+str(new_height)+'"',content,count=1)
+    content=content.replace('<svg ','<svg data-origin="synthetic" ',1)
+    content=content.replace('data-evidence-kind="measured"','data-evidence-kind="synthetic"')
+    content=content.replace('actual immediate PCI parent','fictional example PCI parent').replace('来自实际 PCI parent','来自虚构示例 PCI parent').replace('measured:','synthetic:')
+    notice=('<metadata id="data-origin">synthetic_fixture; invented example; no real machine</metadata>'
+            +'<text x="16" y="'+str(old_height+23)+'" font-size="15" fill="#9a5800">合成示例 / SYNTHETIC — 全部连接和数值均为编造，不代表真实机器或采集</text>')
+    content=content.replace('</svg>',notice+'</svg>')
+    return content,dict(metadata,height=new_height,data_origin='synthetic')
+
+
+def svg(topology,overview=False,href_prefix="report.html",compact=False):
+    return _with_origin_notice(topology,*_render_svg(topology,overview,href_prefix,compact))
+
+
+def machine_svg(topology):
+    return _with_origin_notice(topology,*_render_machine_svg(topology))

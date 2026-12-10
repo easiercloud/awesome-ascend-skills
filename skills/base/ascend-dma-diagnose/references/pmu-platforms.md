@@ -4,6 +4,8 @@ PMU 用于验证流量经过哪个单元、流量是否随受控实验变化。�
 
 ## 平台门控
 
+下列型号、寄存器和单元编号描述公开厂商接口的适配范围，不表示任何被测主机的配置或设备归属。真实 rank/BDF→I/O 单元映射只保留在用户私有报告中。
+
 | CPU | 自动采集 | 计数单位 | 其他条件 |
 | --- | --- | --- | --- |
 | Intel GenuineIntel Family 6 Model 173（GNR） | IIO CPU memory read/write；IMC 两个 subchannel 的 CAS read/write | IIO 每 count 4 B；IMC 每 count 64 B | PMU 名称和 sysfs format 均通过检查；host 有 perf 及相应权限 |

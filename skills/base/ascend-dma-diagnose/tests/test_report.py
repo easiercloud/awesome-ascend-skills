@@ -33,14 +33,14 @@ def topology():
                device("0000:05:00.0", "0000:02:00.0", kind="nic", role="endpoint", interfaces=["eth0"]),
                device("0000:06:00.0", "0000:02:01.0", kind="nvme", role="endpoint", model="Disk model")]
     devices.extend(device(f"0000:00:0{i}.0", kind="host", role="host") for i in range(5, 9))
-    return dict(schema_version="1.0", host="example-host", collected_at="2026-11-25T00:00:00Z",
-                cpu=dict(vendor="GenuineIntel", family=6, model=173, architecture="x86_64", model_name="Example CPU", sockets=1),
+    return dict(schema_version="1.0", host="example-host", collected_at="2000-01-01T00:00:00Z",
+                cpu=dict(vendor="FICTIONAL", family=0, model=0, architecture="fictional", model_name="Invented report-test CPU", sockets=1),
                 numa_nodes=[dict(id=0, cpus=[0, 1, 2, 3], socket=0)],
                 roots=[dict(root_bus="0000:00", cpu_socket=0, numa_node=0)],
                 devices={d["bdf"]: d for d in devices},
                 npu_devices=[dict(logical_id=i, physical_id=i+8, bdf=f"0000:0{i+3}:00.0",
                                   mapping_verified=True, mapping_source="explicit") for i in range(2)],
-                io_mapping=[dict(bdf="0000:03:00.0", socket=0, unit_kind="IIO", unit_id=4, source="registers", confidence="observed")],
+                io_mapping=[dict(bdf="0000:03:00.0", socket=0, unit_kind="IIO", unit_id=7, source="unit-test-mock", confidence="synthetic")],
                 commands=[dict(id="pci-command", argv=["lspci", "-Dtv"], returncode=0,
                                stdout_path="raw/pci.txt", stderr_path="raw/pci.err", started_at="now", duration_s=.1)],
                 warnings=[])
@@ -50,8 +50,8 @@ def results():
     return [dict(case=dict(id="pair-H2D", cards=[0, 1], mode="concurrent", purpose="baseline", memory="pinned",
                            directions={"0": "H2D", "1": "H2D"}, backend="torch", cpu_node=0, memory_node=None),
                  status="complete", summary=dict(case_id="pair-H2D", verified=True, cards=[0, 1],
-                                                   card_GBs={"0": 29.9, "1": 30.1}, total_GBs=59.8,
-                                                   direction_GBs={"H2D": 59.8, "D2H": None}),
+                                                   card_GBs={"0": 1.25, "1": 1.75}, total_GBs=2.5,
+                                                   direction_GBs={"H2D": 2.5, "D2H": None}),
                  raw_path="results/pair-H2D.jsonl", receipt_path="receipts/pair-H2D.json")]
 
 
@@ -59,7 +59,7 @@ def analysis():
     return dict(host="example-host", findings=[dict(id="shared", title="Shared upstream observed", status="supported",
                 claim="Visible shared path; causality unproven", scope="this host", limitations="needs contrast", evidence_refs=["pci-command"])],
                 hypotheses=[dict(id="h1", suspicion="shared path limit", prediction_if_true="pair slower",
-                                 prediction_if_false="pair unchanged", experiment_ids=["pair-H2D"], observed="29.9,30.1",
+                                 prediction_if_false="pair unchanged", experiment_ids=["pair-H2D"], observed="1.25,1.75",
                                  result="inconclusive", next_step="test opposite directions", evidence_refs=["pci-command"])],
                 proposals=[dict(id="mixed", cards=[0, 1], directions={"0": "H2D", "1": "D2H"})],
                 comparisons=[dict(id="c1", observed_ratio=.55, evidence_refs=["pci-command"])], limitations=[])
@@ -89,7 +89,7 @@ def test_render_full_graph_is_bijective_with_functions_and_immediate_ancestry(tm
     assert int(svg.get("data-pci-edge-count")) == len(expected)
     # DSN is an observed attribute, never a reason to merge bridge functions.
     assert len([node for node in pci_nodes(svg) if "same-dsn" in "".join(node.itertext())]) == 3
-    assert "IIO 4" in "".join(svg.itertext())
+    assert "IIO 7" in "".join(svg.itertext())
 
 
 def test_overview_exposes_exact_members_and_never_folds_npu_nic_nvme_or_bridges(tmp_path):
@@ -221,7 +221,7 @@ def test_csv_preserves_group_window_total_and_bdf_mapping_without_fabricating_hd
     paths = report.render(tmp_path, topology(), result, {})
     rows = list(csv.DictReader(paths["bandwidth_csv"].open()))
     assert rows[0]["case_id"].startswith("'=")
-    assert rows[0]["group_total_GBs"] == "59.8"  # 29.9+30.1 is 60.0, a different statistic.
+    assert rows[0]["group_total_GBs"] == "2.5"  # 1.25+1.75 is 3.0, a different statistic.
     assert rows[0]["physical_id"] == "8"
     assert rows[0]["bdf"] == "0000:03:00.0"
     assert rows[0]["group_H2D_GBs"] == rows[0]["group_D2H_GBs"] == ""
@@ -333,7 +333,7 @@ def test_commands_for_historical_replay_do_not_suggest_new_hardware_case_executi
     (tmp_path / "reproduce-cases/pair-H2D.json").write_text(json.dumps(results()[0]["case"]))
     commands = report.render(tmp_path, top, results(), {})["commands"].read_text()
     assert "./reproduce.sh reproduced-NEW" in commands
-    assert "historical replay" in commands
+    assert "offline replay" in commands
     assert "reproduce-kit/dma.py run-case" not in commands
 
 
@@ -435,7 +435,7 @@ def pmu_result_fixture(tmp_path, scope=True):
                     running_pct=100., peak_GBs=0., coverage_complete=True, status="complete", alignment="whole_observer_run_not_exact_DMA_repeats"),
                dict(socket=0, unit_kind="IOM", unit_id=1, event="iom1_unknown", whole_run_bytes=None, running_pct=None,
                     peak_GBs=None, coverage_complete=False, status="unavailable", alignment="unknown"),
-               dict(socket=0, cpu="CPU0", unit_kind="IOM", unit_id=3, event="iom3_main", whole_run_bytes=2.5e9,
+               dict(socket=0, cpu="CPU0", unit_kind="IOM", unit_id=8, event="iom8_demo", whole_run_bytes=2.5e9,
                     running_pct=100., peak_GBs=12., coverage_complete=True, status="complete", alignment="whole_observer_run_not_exact_DMA_repeats")]
     result[0]["pmu"] = dict(status="complete", summary=dict(metrics=metrics), **paths)
     if scope:
@@ -449,7 +449,7 @@ def test_pmu_table_keeps_valid_zero_unknown_and_significant_counts_distinct(tmp_
     parser = Tags(); parser.feed(html)
     rows = [attrs for tag, attrs in parser.tags if tag == "tr" and "data-pmu-event" in attrs]
     assert len(rows) == 3
-    assert rows[0]["data-pmu-event"] == "iom3_main" and rows[0]["class"] == "pmu-dominant"
+    assert rows[0]["data-pmu-event"] == "iom8_demo" and rows[0]["class"] == "pmu-dominant"
     zero = html.split('data-pmu-event="iom0_zero"', 1)[1].split('</tr>', 1)[0]
     unknown = html.split('data-pmu-event="iom1_unknown"', 1)[1].split('</tr>', 1)[0]
     assert ">0.000000</td>" in zero
@@ -475,7 +475,7 @@ def test_pmu_from_incomplete_dma_case_is_kept_as_diagnostic_only(tmp_path):
     result[0]["status"] = "interrupted"
     html = report.render(tmp_path, topology(), result, {})["report"].read_text()
     assert "不用于 DMA 带宽或因果结论" in html
-    assert 'data-pmu-event="iom3_main"' in html
+    assert 'data-pmu-event="iom8_demo"' in html
 
 
 def test_pageable_hd_csv_and_markdown_do_not_claim_async_device_streams(tmp_path):
