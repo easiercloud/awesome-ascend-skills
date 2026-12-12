@@ -115,7 +115,8 @@ def _cpu_policy(out, receipt_path):
     try:
         root = Path(out).resolve(); path = (root / receipt_path).resolve()
         path.relative_to(root)
-        if not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
+        # PMU intervals can make a valid receipt much larger than its policy metadata.
+        if not path.is_file() or path.stat().st_size > 64 * 1024 * 1024:
             return None, None, None
         receipt = json.loads(path.read_text(encoding="utf-8"))
         policy = receipt.get("cpu_policy") or {}

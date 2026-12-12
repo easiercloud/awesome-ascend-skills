@@ -220,5 +220,23 @@ class BandwidthTableTests(unittest.TestCase):
         self.assertEqual(data["detail_rows"][0]["bytes_source"],"requested_from_synthetic_case")
 
 
+    def test_large_pmu_receipt_preserves_policy_and_comparable_solo_grouping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);first=result(0);second=result(4)
+            policy=dict(policies={"invented-policy":"performance"},performance_verified=True)
+            raw_files(root,first,policy=policy);raw_files(root,second,policy=policy)
+            path=root/second["receipt_path"]
+            receipt=json.loads(path.read_text())
+            receipt["pmu"]={"opaque_fixture_intervals":"x"*(2*1024*1024)}
+            path.write_text(json.dumps(receipt))
+            self.assertGreater(path.stat().st_size,2*1024*1024)
+            before=path.read_bytes()
+            data=tables.build_tables(topology(),[first,second],out=root)
+            self.assertEqual(len(data["rows"]),1)
+            self.assertEqual(data["rows"][0]["CPU_performance"],"verified")
+            self.assertEqual(data["rows"][0]["selected_cards"],"0;4")
+            self.assertEqual(path.read_bytes(),before)
+
+
 if __name__ == "__main__":
     unittest.main()
