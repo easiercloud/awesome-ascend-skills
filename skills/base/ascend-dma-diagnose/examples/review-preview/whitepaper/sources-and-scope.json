@@ -31,8 +31,8 @@
   ],
   "renderer_stderr": "",
   "limitations": [
-    "Port capabilities share resources and are not simultaneously additive",
-    "Variant options are not assigned to a real installed SKU",
-    "This is a conceptual capability graph, not a server PCIe tree"
+    "端口能力存在资源复用，不能直接叠加",
+    "配置档位不对应任何实际安装的 SKU",
+    "芯片能力概念图，非实测服务器 PCIe 树"
   ]
 }

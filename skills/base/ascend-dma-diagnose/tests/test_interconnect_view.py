@@ -14,12 +14,18 @@ def test_combined_export_preserves_views_and_renames_shared_ids(tmp_path):
     for name in ('topology-machine.svg','topology-fabric.svg','io-fixture.svg'):
         (tmp_path/name).write_text(SVG)
     io=dict(status='complete',source_nic_bdfs=['f001:ef:03.2'],source_nvme_bdfs=[],panels=[
-        dict(status='complete',svg_path='io-fixture.svg',title='Invented panel <unsafe>')])
+        dict(status='complete',svg_path='io-fixture.svg',title='虚构分区 <unsafe>')])
     metadata=view.compose(tmp_path,dict(host='fictional',provenance=dict(data_origin='synthetic')),io)
     result=(tmp_path/'topology-interconnect.svg').read_text();root=ET.fromstring(result)
     ids=[e.get('id') for e in root.iter() if e.get('id')]
     assert len(ids)==len(set(ids))
-    assert root.get('data-origin')=='synthetic' and 'SYNTHETIC' in result
+    assert root.get('data-origin')=='synthetic'
+    assert root.get('data-fixture-kind')=='SYNTHETIC_FIXTURE'
+    visible=' '.join(root.itertext())
+    assert '合成示例（非实测）' in visible
+    assert 'CPU / NPU / 逻辑互联 / 网络 / 存储连接视图' in visible
+    assert 'SYNTHETIC' not in visible
+    assert 'peer fabric' not in visible
     assert len(metadata['panels'])==3
     assert metadata['source_nic_bdfs']==['f001:ef:03.2']
     assert '&lt;unsafe&gt;' in result
@@ -36,6 +42,10 @@ def test_missing_view_is_recorded_without_invented_content(tmp_path):
     assert len(metadata['panels'])==1
     assert metadata['warnings']
     assert metadata['io_status']=='unavailable'
+    result=(tmp_path/'topology-interconnect.svg').read_text();root=ET.fromstring(result)
+    assert root.get('data-origin')=='recorded'
+    assert root.get('data-fixture-kind') is None
+    assert '主机 · 整机互联总览' in ' '.join(root.itertext())
 
 
 def test_compositor_rejects_paths_outside_generated_views(tmp_path):

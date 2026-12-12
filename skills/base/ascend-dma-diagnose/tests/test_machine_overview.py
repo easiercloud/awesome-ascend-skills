@@ -228,7 +228,7 @@ class MachineOverviewTests(unittest.TestCase):
         text = visible_text(svg)
         for root in ("0000:00", "0000:80"):
             self.assertIn("RootBus " + root, text)
-        self.assertRegex(text, r"逻辑|logical")
+        self.assertIn("逻辑分组", text)
         edges = {tuple(pair) for pair in meta["exact_parent_edges"]}
         # These root ports share a RootBus, not a recorded wire or parent.
         self.assertNotIn(("0000:00:01.0", "0000:00:02.0"), edges)

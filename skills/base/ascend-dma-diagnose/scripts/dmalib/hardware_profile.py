@@ -313,15 +313,15 @@ def build_profile(topology, supplied=None):
         else:
             lookup[key]["provided_reference"] = normalized
             if lookup[key]["value"] != normalized["value"]:
-                profile["warnings"].append(key + ": supplied reference differs from collected context; collected value retained")
+                profile["warnings"].append(key + ": 补充资料与采集记录不一致，保留采集值")
     if additional:
         profile["sections"].append(dict(id="additional", title="补充资料", fields=additional))
     if supplied["fields"]:
-        profile["warnings"].append("Supplied specifications are labelled references, not independently verified measurements.")
+        profile["warnings"].append("补充规格按资料引用标注，不作为独立核验的实测结果。")
     if synthetic:
-        profile["warnings"].append("Synthetic fixture context is for demonstration and is not hardware evidence.")
+        profile["warnings"].append("合成示例仅用于演示，不作为硬件证据。")
     if any(row["value"] is None for section in profile["sections"] for row in section["fields"]):
-        profile["warnings"].append("Unknown fields have no sufficient collected evidence or supplied specification; unknown does not mean zero or unsupported.")
+        profile["warnings"].append("未知字段缺少充分的采集或资料依据；未知不代表零或不支持。")
     seen = set()
     for section in profile["sections"]:
         for row in section["fields"]:

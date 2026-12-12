@@ -39,10 +39,10 @@ def _ancestry(bdf, devices):
         seen.add(bdf); chain.append(bdf)
         parent = devices[bdf].get("parent_bdf")
         if parent and parent not in devices:
-            warnings.append(f"{bdf}: parent {parent} missing; no replacement physical edge")
+            warnings.append(f"{bdf}：父节点 {parent} 缺失；不补画物理边")
         bdf = parent
     if bdf in seen:
-        warnings.append("Cyclic parent evidence; inspect raw sysfs paths")
+        warnings.append("父节点证据存在循环；请检查原始 sysfs 路径")
     return list(reversed(chain)), warnings
 
 
@@ -104,9 +104,9 @@ def plan_io(topology, *, max_endpoints=4):
             projection = dict(topology, devices=selected, roots=selected_roots, npu_devices=[], interconnects=[],
                               numa_nodes=[dict(item) for item in topology.get("numa_nodes", []) if item.get("socket") in sockets],
                               io_mapping=[dict(item) for item in topology.get("io_mapping", []) if item.get("bdf") in included])
-            title = f'{"NIC" if kind == "nic" else "NVMe"} PCIe attachment · RootBus {root}'
+            title = f'{"NIC" if kind == "nic" else "NVMe"} PCIe 连接 · 根总线 {"未知" if root == "unknown" else root}'
             if len(chunks) > 1:
-                title += f" · page {index + 1}/{len(chunks)}"
+                title += f" · 第 {index + 1}/{len(chunks)} 页"
             ident = "io-" + _digest(dict(root_bus=root, kind=kind, bdfs=endpoints))[:16]
             panels.append(dict(id=ident, title=title, root_bus=root, socket=socket, kind=kind, bdfs=list(endpoints),
                                page=index + 1, page_count=len(chunks), included_pci_bdfs=sorted(included),
@@ -114,7 +114,7 @@ def plan_io(topology, *, max_endpoints=4):
                                endpoint_information=endpoint_information,
                                pci_device_function_groups=function_groups,
                                source_projection_sha256=_digest(projection), parent_edges_sha256=_digest(actual_edges),
-                               view_reference="CPU, RootBus and shared ancestors refer to the same recorded devices across panels; do not add device counts.",
+                               view_reference="不同面板中的 CPU、根总线与共享祖先引用同一批已记录设备；不可重复计数。",
                                warnings=sorted(set(warnings)), topology=projection))
     return panels
 
@@ -126,39 +126,39 @@ def _dot(panel):
             continue
         device = row["source_device"]
         old_label = row["label"]
-        lines = [("PCIe " + line if line.startswith(("current ", "max ")) else line) for line in old_label.splitlines()]
+        lines = [("PCIe " + line if line.startswith(("当前 ", "最大 ")) else line) for line in old_label.splitlines()]
         if device.get("kind") == "nic":
-            lines.append("NIC function · not physical card count")
-            lines.append("Network ports · separate rate:")
+            lines.append("NIC 功能 · 不等于物理卡数")
+            lines.append("网络端口 · 速率单独标注：")
             interfaces = _named_records(device.get("interfaces"))
             if not interfaces:
-                lines.append("ports / speed: unknown")
+                lines.append("端口 / 速率：未知")
             for interface in interfaces:
                 speed = interface.get("speed_mbps")
-                rate = f"{speed:,} Mb/s" if type(speed) is int and speed > 0 else "speed unknown"
-                lines.append(topology_drawing._label_lines(str(interface.get("name") or "port unknown") + " · " + rate))
-            lines.append(topology_drawing._label_lines("driver " + str(device.get("driver") or "unknown")))
+                rate = f"{speed:,} Mb/s" if type(speed) is int and speed > 0 else "速率未知"
+                lines.append(topology_drawing._label_lines(str(interface.get("name") or "端口未知") + " · " + rate))
+            lines.append(topology_drawing._label_lines("驱动 " + str(device.get("driver") or "未知")))
         elif device.get("kind") == "nvme":
             controllers = _named_records(device.get("nvme"))
             if not controllers:
-                lines.append("NVMe controller / model unknown")
+                lines.append("NVMe 控制器 / 型号未知")
             for controller in controllers:
-                lines.append(topology_drawing._label_lines("controller " + str(controller.get("name") or "unknown")))
-                lines.append(topology_drawing._label_lines("model " + str(controller.get("model") or "unknown")))
+                lines.append(topology_drawing._label_lines("控制器 " + str(controller.get("name") or "未知")))
+                lines.append(topology_drawing._label_lines("型号 " + str(controller.get("model") or "未知")))
         row["label"] = "\n".join(lines)
         source = source.replace("label=" + topology_drawing._quoted(old_label), "label=" + topology_drawing._quoted(row["label"]), 1)
     # Only the graph's first label is replaced; node labels remain generated
     # from their original PCI identities and validated current/max link state.
-    label = (panel["title"] + "\n" + f'Socket {panel["socket"] if panel["socket"] is not None else "unknown"} · {len(panel["bdfs"])} endpoint functions'
-             + "\nCPU / root / shared bridges: same-device view references"
-             + "\nSolid: recorded PCI parents · dotted: switch internal"
-             + "\nDashed: logical context"
-             + "\nFunction branches do not imply separate physical links"
-             + "\nNetwork port Mb/s is separate from PCIe link speed / lanes"
-             + "\nExternal network / UB cabling: not established by this PCIe view")
+    label = (panel["title"] + "\n" + f'CPU 插槽 {panel["socket"] if panel["socket"] is not None else "未知"} · {len(panel["bdfs"])} 个端点功能'
+             + "\nCPU / 根总线 / 共享桥：同一设备的视图引用"
+             + "\n实线：已记录的 PCI 父子关系 · 点线：交换机内部连接"
+             + "\n虚线：逻辑归属"
+             + "\n功能分支不意味着独立物理链路"
+             + "\n网络端口 Mb/s 与 PCIe 链路速率 / 通道数分开标注"
+             + "\n外部网络 / UB 线缆：本 PCIe 视图未确证")
     origin = panel["topology"].get("provenance", {}).get("data_origin")
     if origin in ("synthetic", "synthetic_fixture"):
-        label += "\nSYNTHETIC FIXTURE · invented data, not a machine capture"
+        label += "\n合成示例（非实测）"
     source = re.sub(r'\blabel="(?:\\.|[^"\\])*"', lambda _: "label=" + json.dumps(label, ensure_ascii=False), source, count=1)
     graph["data_origin"] = origin or "hardware_or_archive"
     return source, graph
@@ -179,7 +179,7 @@ def draw_io(topology, out, *, dot_executable=None, timeout=45, max_endpoints=4):
                   source_nic_bdfs=sorted(b for b, item in devices.items() if item.get("kind") == "nic"),
                   source_nvme_bdfs=sorted(b for b, item in devices.items() if item.get("kind") == "nvme"),
                   panels=[], max_endpoints=max_endpoints,
-                  note="PCIe attachment detail only. Repeated CPU/root/bridge references are not extra devices; no external network/UB path is inferred.")
+                  note="仅展示 PCIe 连接细节。重复出现的 CPU / 根总线 / 桥引用不增加设备数；不推测外部网络 / UB 路径。")
     for planned in plan_io(topology, max_endpoints=max_endpoints):
         source, graph = _dot(planned)
         panel = {key: value for key, value in planned.items() if key != "topology"}
@@ -197,7 +197,7 @@ def draw_io(topology, out, *, dot_executable=None, timeout=45, max_endpoints=4):
                 svg, geometry = topology_drawing._safe_svg(process.stdout, graph)
                 root = ET.fromstring(svg)
                 root.set("data-view", "io-panel"); root.set("data-panel-id", panel["id"])
-                root.set("aria-label", panel["title"] + "; repeated ancestors reference the same devices")
+                root.set("aria-label", panel["title"] + "；重复祖先引用同一批设备")
                 metadata = ET.SubElement(root, "{" + topology_drawing.SVG_NS + "}metadata", {"id": "io-panel-evidence"})
                 metadata.text = _json({key: panel[key] for key in ("id", "root_bus", "socket", "bdfs", "included_pci_bdfs", "actual_parent_edges",
                                                                  "endpoint_paths", "endpoint_information", "pci_device_function_groups", "evidence_refs", "source_projection_sha256", "parent_edges_sha256", "source_topology_sha256", "view_reference")})

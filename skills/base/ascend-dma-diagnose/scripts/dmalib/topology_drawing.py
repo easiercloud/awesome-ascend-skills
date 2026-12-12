@@ -33,7 +33,7 @@ def _id(prefix, value):
 
 
 def _text(value, limit=180):
-    value = "unknown" if value is None else str(value)
+    value = "未知" if value is None else str(value)
     # Ordinary quoted DOT labels, never HTML labels or arbitrary attributes.
     value = "".join(c for c in value if ord(c) >= 32 or c in "\n\t")
     return value if len(value) <= limit else value[:limit - 1] + "…"
@@ -72,10 +72,12 @@ def _known_unit(item):
 def _unit_label(item):
     kind = _text(item.get("unit_kind") or "I/O")
     if _known_unit(item):
-        return kind + " " + _text(item["unit_id"]) + " · " + _text(item["confidence"])
+        confidence = {"observed": "已观测", "calibrated": "已校准", "confirmed": "已确认",
+                      "verified": "已核验", "measured": "已测量"}[item["confidence"]]
+        return kind + " " + _text(item["unit_id"]) + " · " + confidence
     candidates = item.get("unit_candidates") or []
-    suffix = "; candidates " + "/".join(map(str, candidates)) if candidates else ""
-    return kind + " unknown" + suffix
+    suffix = "；候选 " + "/".join(map(str, candidates)) if candidates else ""
+    return kind + " 未知" + suffix
 
 
 def model(topology, *, detailed=False):
@@ -101,10 +103,10 @@ def model(topology, *, detailed=False):
             trail.add(bdf)
             parent = devices[bdf].get("parent_bdf")
             if parent and parent not in devices:
-                warnings.append(f"{bdf}: parent {parent} missing; no replacement physical edge")
+                warnings.append(f"{bdf}：父节点 {parent} 缺失；不补画物理边")
             bdf = parent
         if bdf in trail:
-            warnings.append(f"{start}: cyclic parent evidence; inspect the full PCI tree")
+            warnings.append(f"{start}：父节点证据存在循环；请检查完整 PCI 树")
     # A machine without classified key endpoints still provides a useful tree.
     if not included:
         included = set(devices)
@@ -152,11 +154,11 @@ def model(topology, *, detailed=False):
         nodes[ident] = dict(id=ident, kind=kind, label=label, layer=layer, **extra)
         layers[layer].append(ident)
 
-    cpu_model = (topology.get("cpu") or {}).get("model_name") or "CPU model unknown"
+    cpu_model = (topology.get("cpu") or {}).get("model_name") or "CPU 型号未知"
     for socket in sorted(sockets, key=lambda x: (x is None, str(x))):
         numa = [str(r.get("id")) for r in topology.get("numa_nodes", []) if r.get("socket") == socket]
-        add(_id("cpu", socket), "cpu", "CPU Socket " + _text(socket) + "\n" + _label_lines(cpu_model)
-            + "\nNUMA " + (", ".join(numa) or "unknown"), 0, socket=socket, model_name=cpu_model)
+        add(_id("cpu", socket), "cpu", "CPU 插槽 " + _text(socket) + "\n" + _label_lines(cpu_model)
+            + "\nNUMA " + (", ".join(numa) or "未知"), 0, socket=socket, model_name=cpu_model)
     unit_nodes = {}
     for bdf in sorted(io):
         if bdf not in included:
@@ -170,11 +172,11 @@ def model(topology, *, detailed=False):
             unit_key = (socket, str(item.get("unit_kind") or "I/O"), str(item["unit_id"]))
             ident = _id("io", unit_key)
             if ident not in nodes:
-                add(ident, "io", _unit_label(item) + "\nlogical I/O attribution", 1,
+                add(ident, "io", _unit_label(item) + "\nI/O 逻辑归属", 1,
                     socket=socket, unit_kind=unit_key[1], unit_id=item["unit_id"], evidence_refs=list(item["evidence_refs"]))
                 cpu = _id("cpu", socket)
                 if cpu in nodes:
-                    contexts.append(dict(source=cpu, target=ident, label="I/O ownership", kind="context"))
+                    contexts.append(dict(source=cpu, target=ident, label="I/O 归属", kind="context"))
             unit_nodes[unit_key] = ident
     visible_roots = set(roots) if detailed or not npus else {root_of[b] for b in included}
     for root in sorted(visible_roots):
@@ -185,8 +187,8 @@ def model(topology, *, detailed=False):
                   str(v.get("unit_kind") or "I/O"), str(v.get("unit_id")))
                  for v in row_io if _known_unit(v)}
         io_lines = sorted({_unit_label(v) for v in row_io})
-        add(ident, "root", "RootBus " + root + "\nlogical context · not a wire\n"
-            + _label_lines("; ".join(io_lines) or "I/O unit unknown"), 1, root_bus=root, socket=socket)
+        add(ident, "root", "根总线 " + ("未知" if root == "unknown" else root) + "\n逻辑归属 · 非物理连线\n"
+            + _label_lines("；".join(io_lines) or "I/O 单元未知"), 1, root_bus=root, socket=socket)
         # One endpoint calibration never proves the entire RootBus mapping.
         members = [b for b in included if root_of[b] == root]
         complete_unit = len(known) == 1 and bool(members) and all(
@@ -194,7 +196,7 @@ def model(topology, *, detailed=False):
         # This is explicitly logical context, never a fabricated CPU/PCI wire.
         parent = unit_nodes[next(iter(known))] if complete_unit and next(iter(known)) in unit_nodes else _id("cpu", socket)
         if parent in nodes:
-            contexts.append(dict(source=parent, target=ident, label="RootBus context", kind="context"))
+            contexts.append(dict(source=parent, target=ident, label="根总线归属", kind="context"))
         if not complete_unit:
             assignments = set()
             for bdf in members:
@@ -205,36 +207,37 @@ def model(topology, *, detailed=False):
                                 str(item.get("unit_kind") or "I/O"), str(item["unit_id"]))
                     if unit_key in unit_nodes:
                         assignments.add((unit_nodes[unit_key], node_id(bdf)))
-            contexts.extend(dict(source=a, target=b, label="I/O attribution only", kind="context")
+            contexts.extend(dict(source=a, target=b, label="仅表 I/O 逻辑归属", kind="context")
                             for a, b in sorted(assignments))
     endpoint_layer = max((depths[b] for b in included), default=0) + 2
     for bdf in sorted(included):
         d = devices[bdf]
         kind = d.get("kind") or "other"
-        role = ROLE_NAMES.get(d.get("role"), d.get("role") or "PCI function")
+        role = ROLE_NAMES.get(d.get("role"), d.get("role") or "PCI 功能")
         ids = mappings[bdf]
         runtime_names = list(dict.fromkeys(v["name"] for v in ids if isinstance(v.get("name"), str) and v["name"].strip()))
         display_name = " / ".join(runtime_names) if kind == "npu" and runtime_names else d.get("name")
-        short_role = {"root_port": "CPU root port", "switch_upstream": "PCIe switch up", "switch_downstream": "PCIe switch down"}.get(d.get("role"), kind.upper() + " · " + role)
-        heading = ("NPU rank " + "/".join(str(v.get("logical_id", "?")) for v in ids)) if ids else short_role
-        lines = [heading, bdf, _label_lines(display_name or "name unknown"),
-                 "current " + link_text(d.get("link") or {}),
-                 "max " + link_text(d.get("link") or {}, True),
-                 "Socket " + _text(socket_of(bdf)) + " · NUMA " + _text(d.get("numa_node"))]
+        kind_label = {"bridge": "PCIe 桥", "host": "主机", "other": "其他设备", "nvme": "NVMe"}.get(kind, kind.upper())
+        short_role = {"root_port": "CPU 根端口", "switch_upstream": "PCIe 交换机上行端口", "switch_downstream": "PCIe 交换机下行端口"}.get(d.get("role"), kind_label + " · " + role)
+        heading = ("NPU 逻辑编号 " + "/".join(_text(v.get("logical_id")) for v in ids)) if ids else short_role
+        lines = [heading, bdf, _label_lines(display_name or "名称未知"),
+                 "当前 " + link_text(d.get("link") or {}),
+                 "最大 " + link_text(d.get("link") or {}, True),
+                 "CPU 插槽 " + _text(socket_of(bdf)) + " · NUMA " + _text(d.get("numa_node"))]
         if ids:
-            lines.append("physical " + "/".join(str(v.get("physical_id", "?")) for v in ids)
-                         + (" · mapping verified" if all(v.get("mapping_verified") is True for v in ids) else " · mapping unverified"))
+            lines.append("物理编号 " + "/".join(_text(v.get("physical_id")) for v in ids)
+                         + (" · 已核验映射" if all(v.get("mapping_verified") is True for v in ids) else " · 映射未核验"))
         if io[bdf]:
             lines.extend(_unit_label(v) for v in io[bdf])
         elif kind == "npu":
-            lines.append("I/O unit unknown")
+            lines.append("I/O 单元未知")
         layer = endpoint_layer if kind in KEY_KINDS else depths[bdf] + 2
         add(node_id(bdf), kind, "\n".join(lines), layer, bdf=bdf, socket=socket_of(bdf),
             root_bus=root_of[bdf], role=d.get("role"), mappings=ids, io_mapping=io[bdf],
             evidence_refs=list(d.get("evidence_refs") or []), source_device=d)
         if d.get("parent_bdf") not in included:
             contexts.append(dict(source=_id("root", root_of[bdf]), target=node_id(bdf),
-                                 label="membership only", kind="context"))
+                                 label="仅表归属", kind="context"))
     groups, inventory_paths = [], {}
     others = defaultdict(list)
     for bdf in set(devices) - included:
@@ -253,18 +256,18 @@ def model(topology, *, detailed=False):
             inventory_paths[bdf] = dict(source_device=devices[bdf], ancestry_bdfs=list(reversed(chain)), io_mapping=io[bdf])
     for socket, root_groups in sorted(sidebars.items(), key=lambda item: (item[0] is None, str(item[0]))):
         ident = _id("inventory", socket)
-        lines = ["PCI inventory · not a device", "Socket " + _text(socket) + " · no physical edges"]
+        lines = ["PCI 库存清单 · 非设备节点", "CPU 插槽 " + _text(socket) + " · 不表示物理边"]
         for root, members in root_groups:
-            lines.append("RootBus " + root + " · " + str(len(members)) + " functions")
+            lines.append("根总线 " + ("未知" if root == "unknown" else root) + " · " + str(len(members)) + " 个功能")
             for kind in ("nic", "nvme"):
                 bdfs = [b for b in members if devices[b].get("kind") == kind]
                 if bdfs:
-                    lines.append(kind.upper() + " " + str(len(bdfs)) + ":")
+                    lines.append(("NVMe" if kind == "nvme" else "NIC") + " " + str(len(bdfs)) + "：")
                     lines.extend("  " + ", ".join(bdfs[i:i + 2]) for i in range(0, len(bdfs), 2))
             other_count = sum(devices[b].get("kind") not in ("nic", "nvme") for b in members)
             if other_count:
-                lines.append("Other PCI functions: " + str(other_count))
-        lines.append("Exact paths: full tree / metadata")
+                lines.append("其他 PCI 功能：" + str(other_count))
+        lines.append("完整路径：完整树 / 元数据")
         add(ident, "inventory", "\n".join(lines), 1, socket=socket,
             members=[b for _, members in root_groups for b in members], root_buses=[r for r, _ in root_groups])
     peers, peer_unknown = [], []
@@ -273,7 +276,7 @@ def model(topology, *, detailed=False):
         if a not in included or b not in included or a == b:
             continue
         if not row.get("evidence_refs") or row.get("status") not in ("observed", "measured", "confirmed", "supported"):
-            peer_unknown.append(dict(source_bdf=a, target_bdf=b, reason="missing usable interconnect evidence"))
+            peer_unknown.append(dict(source_bdf=a, target_bdf=b, reason="缺少可用互联证据"))
             continue
         peers.append(dict(source=node_id(a), target=node_id(b), source_bdf=a, target_bdf=b,
                           kind="peer", label=_text(row.get("kind") or "peer interconnect", 45)
@@ -296,15 +299,15 @@ def build_dot(topology, *, detailed=False):
     """Return DOT source and its complete, serializable diagram membership."""
     graph = model(topology, detailed=detailed)
     counts = {k: sum(d.get("kind") == k for d in topology.get("devices", {}).values()) for k in KEY_KINDS}
-    label = _text(topology.get("host") or "host unknown", 120) + " · CPU / PCIe / NPU\n"
-    label += f"NPU {counts['npu']} · NIC {counts['nic']} · NVMe {counts['nvme']} · {graph['source_pci_nodes']} PCI functions\n"
-    label += "solid: PCI link · dotted: switch internal\n"
-    label += "dashed: logical context · green: evidenced peer link\n"
-    label += "RootBus membership does not prove a shared wire\n"
-    if graph["data_origin"] == "synthetic":
-        label += "SYNTHETIC FIXTURE — invented data, not a machine capture\n"
+    label = _text(topology.get("host") or "主机未知", 120) + " · CPU / PCIe / NPU\n"
+    label += f"NPU {counts['npu']} · NIC {counts['nic']} · NVMe {counts['nvme']} · {graph['source_pci_nodes']} 个 PCI 功能\n"
+    label += "实线：PCI 链路 · 点线：交换机内部连接\n"
+    label += "虚线：逻辑归属 · 绿色：有证据的设备互联\n"
+    label += "同属根总线不证明共用物理连线\n"
+    if graph["data_origin"] in ("synthetic", "synthetic_fixture"):
+        label += "合成示例（非实测）\n"
     if not graph["peers"]:
-        label += "NPU peer fabric: not collected / no evidenced links drawn"
+        label += "NPU 互联：未采集 / 未绘制无证据链路"
     parts = ["digraph ascend_dma_machine {", "  graph [" + _attrs(dict(rankdir="TB", newrank="true", bgcolor="#f6f9fc",
              nodesep="0.32", ranksep="0.70", pad="0.30", splines="polyline", overlap="false", outputorder="edgesfirst",
              fontname="sans-serif", fontsize="14", label=label, labelloc="t", labeljust="c")) + "];",
@@ -333,8 +336,15 @@ def build_dot(topology, *, detailed=False):
                                    style="dotted" if internal else "solid", arrowhead="normal",
                                    constraint="true" if graph["nodes"][node_id(a)]["layer"] < graph["nodes"][node_id(b)]["layer"] else "false")) + "];")
     for row in graph["peers"]:
+        # Keep the raw peer label in the stable edge ID and evidence projection.
+        # Translate only our own fallback wording in the displayed label.
+        label = row["label"]
+        if label.startswith("peer interconnect"):
+            label = "设备互联" + label[len("peer interconnect"):]
+        if label.endswith(" · rate unknown"):
+            label = label[:-len(" · rate unknown")] + " · 速率未知"
         parts.append("  " + _quoted(row["source"]) + " -> " + _quoted(row["target"]) + " ["
-                     + _attrs(dict(id=_id("peer", (row["source"], row["target"], row["label"])), label=row["label"],
+                     + _attrs(dict(id=_id("peer", (row["source"], row["target"], row["label"])), label=label,
                                    color="#24936f", fontcolor="#187858", style="bold",
                                    dir="both" if row["directionality"] == "bidirectional" else "forward" if row["directionality"] == "source_to_target" else "none",
                                    constraint="false")) + "];")
@@ -372,8 +382,10 @@ def _safe_svg(content, graph):
     root.set("data-renderer", "graphviz-dot")
     root.set("data-source-pci-node-count", str(graph["source_pci_nodes"]))
     root.set("data-origin", graph["data_origin"])
+    if graph["data_origin"] in ("synthetic", "synthetic_fixture"):
+        root.set("data-fixture-kind", "SYNTHETIC_FIXTURE")
     root.set("role", "img")
-    root.set("aria-label", "CPU-first machine topology; observed PCI parent chains and logical I/O context")
+    root.set("aria-label", "CPU 位于顶层的整机拓扑；已观测的 PCI 父子链与 I/O 逻辑归属")
     top_graph = next((e for e in root if e.get("class") == "graph"), None)
     translate = re.search(r"translate\(([-+.\d]+)[ ,]+([-+.\d]+)\)", top_graph.get("transform", "")) if top_graph is not None else None
     dx, dy = map(float, translate.groups()) if translate else (0.0, 0.0)
@@ -423,7 +435,7 @@ def draw(topology, out, *, stem="topology-machine", dot_executable=None, timeout
     result = dict(graph, status="unavailable", renderer="graphviz-dot", dot_path=dot_path.name,
                   svg_path=None, tool_path=executable, timeout_s=timeout,
                   dot_sha256=sha256(source.encode("utf-8")).hexdigest(),
-                  note="CPU is the top layer; all displayed PCI edges retain their immediate parents. Dashed edges are logical context, not physical wires.")
+                  note="CPU 位于顶层；所有已绘制的 PCI 边均保留直接父节点。虚线表示逻辑归属，非物理连线。")
     if not executable:
         result["error"] = "Graphviz dot was not found; DOT source is retained. Install or select an approved renderer before drawing."
         return result

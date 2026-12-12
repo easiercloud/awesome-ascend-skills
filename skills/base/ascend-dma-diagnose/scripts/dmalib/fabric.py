@@ -23,23 +23,23 @@ NON_HOST_TOKENS = {"UB", "HCCS"}
 HOST_TOKENS = {"SYS", "PHB", "PXB", "PIX", "NODE", "PCI", "PCIE", "SOC"}
 UNKNOWN_TOKENS = {"?", "-", "--", "N/A", "NA", "UNKNOWN"}
 TOKEN_NOTES = {
-    "UB": "Tool-reported UB logical reachability; no physical full mesh, switch or port is established.",
-    "HCCS": "Tool-reported HCCS logical reachability; hop count and physical wiring are not established.",
-    "SYS": "Tool-reported system/host path class; not a UB link or a measured route/bandwidth.",
-    "PHB": "Tool-reported PCI/host path class; consult this tool/platform version for its exact meaning.",
-    "PXB": "Tool-reported PCI/bridge path class; does not identify a particular physical switch.",
-    "PIX": "Tool-reported PCI/bridge path class; does not identify a particular physical switch.",
-    "NODE": "Tool-reported host locality/path class; not a CPU socket-to-socket wiring observation.",
-    "PCI": "Tool-reported PCI path class; physical port and negotiated link details require PCI evidence.",
-    "PCIE": "Tool-reported PCIe path class; physical port and negotiated link details require PCI evidence.",
-    "SOC": "Tool-reported host/SoC path class; physical route details remain unknown.",
-    "X": "Diagonal/self entry; not a device-to-device link.",
+    "UB": "工具报告的 UB 逻辑可达关系；不能据此确认物理全连接、交换机或端口。",
+    "HCCS": "工具报告的 HCCS 逻辑可达关系；跳数与物理布线尚未确认。",
+    "SYS": "工具报告的系统／主机路径类别；不表示 UB 链路，也不表示实测路由或带宽。",
+    "PHB": "工具报告的 PCI／主机路径类别；确切含义需核对相应工具与平台版本。",
+    "PXB": "工具报告的 PCI／桥路径类别；不能据此识别具体物理交换机。",
+    "PIX": "工具报告的 PCI／桥路径类别；不能据此识别具体物理交换机。",
+    "NODE": "工具报告的主机局部性／路径类别；不表示已观测到 CPU 插槽之间的布线。",
+    "PCI": "工具报告的 PCI 路径类别；物理端口和链路协商详情需由 PCI 证据确认。",
+    "PCIE": "工具报告的 PCIe 路径类别；物理端口和链路协商详情需由 PCI 证据确认。",
+    "SOC": "工具报告的主机／SoC 路径类别；物理路由详情仍未知。",
+    "X": "对角线／自身条目；不表示设备间链路。",
 }
 LIMITATIONS = [
-    "This matrix reports logical reachability/path classes, not physical wiring, lane width or bandwidth.",
-    "UB/HCCS may be displayed as logical reachability only; SYS and PCI classes are host paths.",
-    "Missing entries, asymmetric pairs and unverified logical-ID mappings do not create fabric edges.",
-    "A dense UB/HCCS matrix does not prove a physical full mesh or identify a shared fabric switch.",
+    "本矩阵报告逻辑可达关系／路径类别，不表示物理布线、通道宽度或带宽。",
+    "UB／HCCS 仅可表示逻辑可达关系；SYS 和 PCI 类别表示主机路径。",
+    "缺失条目、不对称设备对和未经核验的逻辑 ID 映射均不生成互联边。",
+    "密集的 UB／HCCS 矩阵不能证明物理全连接，也不能识别共享的互联交换机。",
 ]
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 _LABEL = re.compile(r"(?<![\w])NPU\s*(\d+)(?![\w])", re.I)
@@ -86,7 +86,9 @@ def _mapping_devices(logical_ids, inventory, warnings):
         reason = ("verified_logical_id" if verified else "missing_inventory" if not entries else
                   "ambiguous_inventory" if len(entries) != 1 or bdf_counts[bdf] > 1 else "unverified_mapping")
         if not verified:
-            warnings.append(f"NPU{ident}: {reason}; no BDF association or logical fabric edge")
+            reason_label = {"missing_inventory": "缺少设备清单", "ambiguous_inventory": "设备清单存在歧义",
+                            "unverified_mapping": "映射未核验"}[reason]
+            warnings.append(f"NPU{ident}：{reason_label}；不关联 BDF，也不生成逻辑互联边")
         result.append(dict(logical_id=ident, label=f"NPU{ident}", bdf=bdf if verified else None,
                            mapping_verified=verified, mapping_status=reason,
                            physical_id=item.get("physical_id") if verified else None,
@@ -114,11 +116,11 @@ def parse_topology_matrix(text, npu_devices, evidence_ref):
     warnings = []
     if not isinstance(evidence_ref, str) or not evidence_ref.strip():
         evidence_ref = None
-        warnings.append("Matrix has no evidence reference; no logical fabric edges are authorized")
+        warnings.append("矩阵缺少证据引用；不允许生成逻辑互联边")
     if not isinstance(text, str) or not text.strip():
-        return _base("unavailable", evidence_ref, ["No npu-smi topology matrix text was captured."])
+        return _base("unavailable", evidence_ref, ["未采集到 npu-smi 拓扑矩阵文本。"])
     if len(text.encode("utf-8")) > 1024 * 1024:
-        return _base("invalid", evidence_ref, ["Topology matrix text exceeds the 1 MiB bound."])
+        return _base("invalid", evidence_ref, ["拓扑矩阵文本超过 1 MiB 上限。"])
     lines = [_ANSI.sub("", line).replace("|", " ").strip() for line in text.splitlines()]
     header, header_index = None, None
     for index, line in enumerate(lines):
@@ -127,14 +129,14 @@ def parse_topology_matrix(text, npu_devices, evidence_ref):
             header, header_index = candidate, index
             break
     if not header:
-        return _base("unavailable", evidence_ref, ["No labelled NPU matrix header was found."])
+        return _base("unavailable", evidence_ref, ["未找到带 NPU 标签的矩阵表头。"])
     if len(header) != len(set(header)) or len(header) > 512:
-        return _base("invalid", evidence_ref, ["Matrix header contains duplicate IDs or exceeds 512 labelled devices."])
+        return _base("invalid", evidence_ref, ["矩阵表头包含重复 ID，或带标签的设备数超过 512。"])
     raw_rows, conflicts, affinities = {}, set(), {}
     extra_ids = []
     for line in lines[header_index + 1:]:
         if _header(line):
-            warnings.append("Additional matrix header ignored; captures from different epochs are not combined.")
+            warnings.append("已忽略额外矩阵表头；不合并不同时刻的采集结果。")
             break
         match = _ROW.match(line)
         if not match:
@@ -146,17 +148,17 @@ def parse_topology_matrix(text, npu_devices, evidence_ref):
             tokens.append(piece)
         if ident not in header and ident not in extra_ids:
             extra_ids.append(ident)
-            warnings.append(f"NPU{ident}: row has no matching header column; reverse entries remain unknown")
+            warnings.append(f"NPU{ident}: 该行没有对应的表头列；反向条目保持未知")
         if len(tokens) != len(header):
-            warnings.append(f"NPU{ident}: expected {len(header)} matrix tokens, got {len(tokens)}; row kept unknown")
+            warnings.append(f"NPU{ident}: 应有 {len(header)} 个矩阵标记，实际为 {len(tokens)} 个；该行保持未知")
             conflicts.add(ident)
             continue
         if ident in raw_rows:
             if raw_rows[ident] != tokens:
                 conflicts.add(ident)
-                warnings.append(f"NPU{ident}: conflicting duplicate rows; entries kept unknown")
+                warnings.append(f"NPU{ident}: 重复行相互冲突；条目保持未知")
             else:
-                warnings.append(f"NPU{ident}: duplicate identical row ignored")
+                warnings.append(f"NPU{ident}: 已忽略内容相同的重复行")
             continue
         raw_rows[ident] = tokens
         affinities[ident] = " ".join(pieces[len(tokens):]) or None
@@ -168,7 +170,7 @@ def parse_topology_matrix(text, npu_devices, evidence_ref):
             logical_ids.append(ident)
     for ident in logical_ids:
         if ident not in raw_rows and ident not in conflicts:
-            warnings.append(f"NPU{ident}: matrix row missing; its entries remain unknown")
+            warnings.append(f"NPU{ident}: 缺少矩阵行；该行条目保持未知")
     devices = _mapping_devices(logical_ids, npu_devices, warnings)
     by_id = {item["logical_id"]: item for item in devices}
     for item in devices:
@@ -185,7 +187,7 @@ def parse_topology_matrix(text, npu_devices, evidence_ref):
     for ident in logical_ids:
         diagonal = values.get((ident, ident))
         if diagonal is not None and diagonal.upper() != "X":
-            warnings.append(f"NPU{ident}: non-X diagonal token {diagonal!r}; not interpreted as a peer link")
+            warnings.append(f"NPU{ident}: 对角线标记 {diagonal!r} 不是 X；不解释为设备间链路")
     pairs, unknown_tokens = [], set()
     for left, right in itertools.combinations(logical_ids, 2):
         forward, reverse = values.get((left, right)), values.get((right, left))
@@ -196,7 +198,7 @@ def parse_topology_matrix(text, npu_devices, evidence_ref):
                     "host_path" if normalized in HOST_TOKENS else "unknown")
         status = "inconsistent" if same is False else "unknown" if same is None or relation == "unknown" else "observed"
         if same is False:
-            warnings.append(f"NPU{left}/NPU{right}: asymmetric tokens {forward!r}/{reverse!r}; no logical edge")
+            warnings.append(f"NPU{left}/NPU{right}: 标记 {forward!r}/{reverse!r} 不对称；不生成逻辑边")
         if normalized and relation == "unknown" and normalized not in UNKNOWN_TOKENS:
             unknown_tokens.add(token)
         mapped = by_id[left]["mapping_verified"] and by_id[right]["mapping_verified"]
@@ -207,7 +209,7 @@ def parse_topology_matrix(text, npu_devices, evidence_ref):
                           drawable_logical=bool(evidence_ref and status == "observed" and mapped and relation == "non_host_fabric"),
                           physical_connection_verified=False, evidence_refs=[evidence_ref] if evidence_ref else []))
     for token in sorted(unknown_tokens):
-        warnings.append(f"Unknown matrix token {token!r} retained without a transport interpretation")
+        warnings.append(f"保留未知矩阵标记 {token!r}，不推断其传输含义")
     matrix_complete = (all((a, b) in values for a in logical_ids for b in logical_ids)
                        and all(values[(ident, ident)].upper() == "X" for ident in logical_ids)
                        and all(pair["status"] == "observed" for pair in pairs) and not conflicts)
@@ -224,13 +226,13 @@ def _no_duplicate_keys(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError("Duplicate JSON key in fabric capture")
+            raise ValueError("互联采集数据包含重复的 JSON 键")
         result[key] = value
     return result
 
 
 def _nonfinite(value):
-    raise ValueError("Nonfinite JSON value in fabric capture")
+    raise ValueError("互联采集数据包含非有限 JSON 数值")
 
 
 def load_capture(path, topology):
@@ -242,35 +244,35 @@ def load_capture(path, topology):
     """
     path = Path(path)
     if path.stat().st_size > 8 * 1024 * 1024:
-        raise ValueError("Fabric capture JSON exceeds 8 MiB")
+        raise ValueError("互联采集 JSON 超过 8 MiB")
     data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_duplicate_keys,
                       parse_constant=_nonfinite)
     required = {"schema_version", "host", "command", "collected_at", "exit_code", "stdout"}
     optional = {"stdout_sha256", "capture_scope"}
     if not isinstance(data, dict) or set(data) - required - optional or required - set(data):
-        raise ValueError("Fabric capture has missing or unknown fields")
+        raise ValueError("互联采集数据存在缺失或未知字段")
     if data["schema_version"] != "1.0" or not isinstance(data["schema_version"], str):
-        raise ValueError("Fabric capture schema_version must be '1.0'")
+        raise ValueError("互联采集数据的 schema_version 必须为 '1.0'")
     if not isinstance(data["host"], str) or not data["host"] or data["host"] != topology.get("host"):
-        raise ValueError("Fabric capture host must exactly match the archived topology host")
+        raise ValueError("互联采集数据的主机必须与归档拓扑主机完全一致")
     if data["command"] != COMMAND or not isinstance(data["command"], list):
-        raise ValueError("Fabric capture command must be npu-smi info -t topo")
+        raise ValueError("互联采集命令必须为 npu-smi info -t topo")
     if type(data["exit_code"]) is not int or data["exit_code"] != 0:
-        raise ValueError("Fabric capture must have integer exit_code 0")
+        raise ValueError("互联采集数据的 exit_code 必须为整数 0")
     if not isinstance(data["stdout"], str) or len(data["stdout"].encode("utf-8")) > 1024 * 1024:
-        raise ValueError("Fabric capture stdout must be text no larger than 1 MiB")
+        raise ValueError("互联采集数据的 stdout 必须为不超过 1 MiB 的文本")
     stamp = data["collected_at"]
     try:
         parsed = datetime.fromisoformat(stamp[:-1]+"+00:00" if isinstance(stamp, str) and stamp.endswith("Z") else stamp)
     except (ValueError, TypeError):
-        raise ValueError("Fabric capture collected_at must be an ISO timestamp with timezone") from None
+        raise ValueError("互联采集数据的 collected_at 必须为带时区的 ISO 时间戳") from None
     if not isinstance(stamp, str) or "T" not in stamp or parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise ValueError("Fabric capture collected_at must be an ISO timestamp with timezone")
+        raise ValueError("互联采集数据的 collected_at 必须为带时区的 ISO 时间戳")
     checksum = sha256(data["stdout"].encode("utf-8")).hexdigest()
     if "stdout_sha256" in data and (not isinstance(data["stdout_sha256"], str) or data["stdout_sha256"].lower() != checksum):
-        raise ValueError("Fabric capture stdout_sha256 does not match stdout")
+        raise ValueError("互联采集数据的 stdout_sha256 与 stdout 不匹配")
     if "capture_scope" in data and (not isinstance(data["capture_scope"], str) or len(data["capture_scope"]) > 4096):
-        raise ValueError("Fabric capture capture_scope must be text no larger than 4096 characters")
+        raise ValueError("互联采集数据的 capture_scope 必须为不超过 4096 个字符的文本")
     return dict(data, stdout_sha256=checksum)
 
 
@@ -284,13 +286,18 @@ def _svg(parent, tag, text=None, **attrs):
     return element
 
 
+def _status_label(value):
+    return {"complete": "完整", "partial": "部分可用", "unavailable": "不可用", "invalid": "无效",
+            "observed": "已观测", "unknown": "未知", "inconsistent": "不一致", "self": "自身"}.get(value, "未知")
+
+
 def fabric_svg(topology, fabric_info):
     """Return a labelled logical matrix SVG and its evidence/geometry metadata.
 
     All physical ``topology.interconnects`` declarations are copied to metadata
     without modification; this panel never replaces them with inferred wires.
     """
-    info = fabric_info or _base("unavailable", None, ["Fabric matrix was not captured."])
+    info = fabric_info or _base("unavailable", None, ["未采集到互联矩阵。"])
     ids = list(info.get("logical_ids") or [])
     devices = {row["logical_id"]:row for row in info.get("devices", [])}
     values = {(row["source_logical_id"],row["target_logical_id"]):row.get("token") for row in info.get("cells", [])}
@@ -298,21 +305,23 @@ def fabric_svg(topology, fabric_info):
     left, top, cell = 230, 134, 60
     width = max(790, left+cell*len(ids)+35); height = max(315, top+cell*len(ids)+178)
     root = ET.Element("{"+SVG_NS+"}svg", dict(width=str(width), height=str(height), viewBox=f"0 0 {width} {height}",
-                      role="img", **{"aria-label":"NPU logical reachability matrix; not a physical wiring diagram",
+                      role="img", **{"aria-label":"NPU 逻辑可达矩阵；不表示物理布线",
                                       "data-renderer":"svg-matrix-table", "data-representation":"logical-reachability"}))
     synthetic = (topology.get("provenance") or {}).get("data_origin") in ("synthetic", "synthetic_fixture")
     root.set("data-origin", "synthetic" if synthetic else "recorded")
-    _svg(root,"title","NPU logical reachability · npu-smi path classes")
+    if synthetic:
+        root.set("data-fixture-kind", "SYNTHETIC_FIXTURE")
+    _svg(root,"title","NPU 逻辑可达关系 · npu-smi 路径类别")
     _svg(root,"desc"," ".join(info.get("limitations") or LIMITATIONS))
     _svg(root,"rect",x=0,y=0,width=width,height=height,fill="#f8fafc",rx=14)
-    _svg(root,"text","NPU 逻辑互联矩阵" + (" · SYNTHETIC FIXTURE · 非实测" if synthetic else ""),x=24,y=35,fill="#0f172a",font_size=21,font_family="sans-serif",font_weight=700)
-    _svg(root,"text",f"{SOURCE} · {info.get('status','unknown')} · 仅表示逻辑路径类别，不代表物理全连接",x=24,y=62,fill="#475569",font_size=13,font_family="sans-serif")
-    _svg(root,"text","行 / 列 = 已报告的 NPU logical ID；BDF 只采用明确核验的映射",x=24,y=86,fill="#64748b",font_size=12,font_family="sans-serif")
+    _svg(root,"text","NPU 逻辑互联矩阵" + (" · 合成示例（非实测）" if synthetic else ""),x=24,y=35,fill="#0f172a",font_size=21,font_family="sans-serif",font_weight=700)
+    _svg(root,"text",f"{SOURCE} · {_status_label(info.get('status'))} · 仅表示逻辑路径类别，不代表物理全连接",x=24,y=62,fill="#475569",font_size=13,font_family="sans-serif")
+    _svg(root,"text","行 / 列 = 已报告的 NPU 逻辑 ID；BDF 只采用明确核验的映射",x=24,y=86,fill="#64748b",font_size=12,font_family="sans-serif")
     for index, ident in enumerate(ids):
         device=devices.get(ident,{})
         _svg(root,"text",f"NPU{ident}",x=left+index*cell+cell/2,y=top-15,text_anchor="middle",font_size=13,font_family="sans-serif",fill="#334155",font_weight=700)
         _svg(root,"text",f"NPU{ident}",x=24,y=top+index*cell+24,font_size=14,font_family="sans-serif",fill="#0f172a",font_weight=700)
-        _svg(root,"text",device.get("bdf") or "BDF mapping unverified",x=24,y=top+index*cell+43,font_size=12,font_family="monospace",fill="#64748b")
+        _svg(root,"text",device.get("bdf") or "BDF 映射未核验",x=24,y=top+index*cell+43,font_size=12,font_family="monospace",fill="#64748b")
         for column, other in enumerate(ids):
             token=values.get((ident,other)); pair=pair_index.get(frozenset((ident,other)),{})
             inconsistent=pair.get("status")=="inconsistent"
@@ -321,20 +330,20 @@ def fabric_svg(topology, fabric_info):
                   "#d1fae5" if relation=="non_host_fabric" and pair.get("drawable_logical") else
                   "#dbeafe" if relation=="host_path" else "#fef3c7" if token is not None else "#f1f5f9")
             group=_svg(root,"g",data_source_logical_id=ident,data_target_logical_id=other,data_token=token or "unknown")
-            _svg(group,"title",f"NPU{ident} → NPU{other}: {token or 'unknown'}; {pair.get('status','self' if ident==other else 'unknown')}; logical class only")
+            _svg(group,"title",f"NPU{ident} → NPU{other}：{token or '未知'}；{_status_label(pair.get('status', 'self' if ident==other else 'unknown'))}；仅表示逻辑类别")
             _svg(group,"rect",x=left+column*cell,y=top+index*cell,width=cell-3,height=cell-3,rx=6,fill=fill,stroke="#ffffff")
             label=token or "?"
             _svg(group,"text",label if len(label)<=7 else label[:6]+"…",x=left+column*cell+(cell-3)/2,y=top+index*cell+34,text_anchor="middle",font_size=13,font_family="monospace",font_weight=700,fill="#0f172a")
     if not ids:
         _svg(root,"text","未采集到可解析的 NPU 拓扑矩阵。保留未知，不补画 UB / HCCS 连线。",x=24,y=145,font_size=14,font_family="sans-serif",fill="#92400e")
     baseline=top+cell*len(ids)+30 if ids else 194
-    legends=[("#d1fae5","UB / HCCS：逻辑非主机互联"),("#dbeafe","SYS / PCI 类：主机路径"),("#fee2e2","不对称：不生成逻辑边"),("#fef3c7","未知 token / 身份未核验")]
+    legends=[("#d1fae5","UB / HCCS：逻辑非主机互联"),("#dbeafe","SYS / PCI 类：主机路径"),("#fee2e2","不对称：不生成逻辑边"),("#fef3c7","未知标记 / 身份未核验")]
     for index,(color,label) in enumerate(legends):
         x=24+(index%2)*360; y=baseline+(index//2)*25
         _svg(root,"rect",x=x,y=y-12,width=14,height=14,fill=color,rx=3)
         _svg(root,"text",label,x=x+22,y=y,font_size=12,font_family="sans-serif",fill="#475569")
-    _svg(root,"text","矩阵不证明：物理端口 / 交换机数量 / 跳数 / lane / 带宽上限。PCIe 父子链见机器拓扑主图。",x=24,y=baseline+65,font_size=12,font_family="sans-serif",fill="#64748b")
-    _svg(root,"text","证据："+(", ".join(map(str,info.get("evidence_refs") or [])) or "not captured"),x=24,y=baseline+88,font_size=11,font_family="monospace",fill="#64748b")
+    _svg(root,"text","矩阵不证明：物理端口 / 交换机数量 / 跳数 / 通道数 / 带宽上限。PCIe 父子链见机器拓扑主图。",x=24,y=baseline+65,font_size=12,font_family="sans-serif",fill="#64748b")
+    _svg(root,"text","证据："+(", ".join(map(str,info.get("evidence_refs") or [])) or "未采集"),x=24,y=baseline+88,font_size=11,font_family="monospace",fill="#64748b")
     counts=Counter(row.get("relation","unknown") for row in info.get("pairs",[]))
     meta=dict(renderer="svg-matrix-table",representation="logical_reachability_not_physical_wiring",status=info.get("status","unknown"),
               width=width,height=height,logical_ids=ids,mapped_devices=sum(row.get("mapping_verified") is True for row in devices.values()),

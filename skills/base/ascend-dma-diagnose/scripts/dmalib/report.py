@@ -107,13 +107,13 @@ def _badge(status):
 def _knowledge(kind):
     kind = kind if kind in KNOWLEDGE else "unknown"
     title, description = KNOWLEDGE[kind]
-    return f'<span class="knowledge-tag knowledge-{kind}" data-knowledge-kind="{kind}" title="{_h(title)}；完整定义见报告概况">{kind} · {_h(title)}</span>'
+    return f'<span class="knowledge-tag knowledge-{kind}" data-knowledge-kind="{kind}" title="{_h(title)}；完整定义见报告概况">{_h(title)}</span>'
 
 
 def _knowledge_legend(synthetic=False):
     return ('<div class="knowledge-legend"><div class="knowledge-intro"><strong>两条独立维度</strong>'
             '<p>来源类型回答“这条信息怎样得到”；实验判断回答“当前对照支持到哪一步”。'
-            'inferred 与 confirmed 可以并存：后者是本轮实验决策，不把推断变成直接测量。</p></div>' +
+            '“推断”与“已确认”可以并存：后者是本轮实验决策，不把推断变成直接测量。</p></div>' +
             "".join(f'<div>{_knowledge(kind)}<p>{_h(description)}</p></div>' for kind, (_, description) in KNOWLEDGE.items() if (kind in ('synthetic','derived','unknown') if synthetic else kind!='synthetic')) + '</div>')
 
 
@@ -328,8 +328,8 @@ def _device_details(topology, evidence):
         ceiling = layout.link_ceiling(link)
         fields = [("Kind / role", f"{device.get('kind', 'other')} / {device.get('role', 'other')}",
                    "inferred" if device.get("role_source") == "pci_class_inference" else "measured"),
-                  ("实际 parent BDF", device.get("parent_bdf"), "measured"),
-                  ("RootBus", device.get("root_bus"), "measured"),
+                  ("直接上游 BDF", device.get("parent_bdf"), "measured"),
+                  ("根总线", device.get("root_bus"), "measured"),
                   ("CPU / NUMA 归属", f"Socket {device.get('cpu_socket')} / NUMA {device.get('numa_node')}",
                    "derived" if device.get("cpu_socket") is not None else "unknown"),
                   ("当前链路", layout.link_text(link), "measured" if link.get("current_speed_gt_s") is not None else "unknown"),
@@ -371,7 +371,7 @@ def _cpu_context(topology):
                                  if item.get("unit_id") is None and item.get("unit_candidates") else "")
                               + f" ({item.get('confidence', 'unknown')}; {item.get('source', 'unknown')})" for item in units})
         cards.append('<div class="context-card">'
-                     f'<strong>CPU Socket {_h(socket if socket is not None else "?")} · {_h(cpu.get("model_name"))}</strong>'
+                     f'<strong>CPU 插槽 {_h(socket if socket is not None else "?")} · {_h(cpu.get("model_name"))}</strong>'
                      f'<p>{_h(cpu.get("vendor"))} · family {_h(cpu.get("family"))} / model {_h(cpu.get("model"))} · {_h(cpu.get("architecture"))}</p>'
                      f'<p>NUMA: {_h(", ".join(str(node.get("id")) + " [" + str(len(node.get("cpus", []))) + " logical CPUs]" for node in nodes) or "归属未采集")}</p>'
                      f'<p>I/O 映射: {_h("; ".join(unit_labels) or "未采集 / 不支持，不等于不存在")}</p></div>')
@@ -469,7 +469,7 @@ def _findings(analysis, evidence):
                _empty("尚无足够实验形成主要结论。拓扑事实与待检验的因果假设分别保留。"))
     if link_warnings:
         content += (f'<details class="details-box link-observations"><summary>次要链路状态观测 · {len(link_warnings)} 项（默认折叠，不能直接判为故障）</summary>'
-                    '<p class="quiet">本端 current 低于 max 还可能来自对端能力、空端口或平台布线；这组观测不优先于本次 NPU 的匹配实验。</p>'
+                    '<p class="quiet">本端当前能力低于最大能力 还可能来自对端能力、空端口或平台布线；这组观测不优先于本次 NPU 的匹配实验。</p>'
                     '<div class="finding-grid">' + "".join(link_warnings) + '</div></details>')
     return content
 
@@ -525,9 +525,9 @@ def _comparisons(analysis, evidence):
 def _groups_html(groups):
     if not groups:
         return '<p class="fine-print">概览未折叠任何 PCI function。</p>'
-    return '<details class="details-box"><summary>概览折叠组与精确成员（完整树始终保留全部 PCI functions）</summary>' + "".join(
+    return '<details class="details-box"><summary>概览折叠组与精确成员（完整树始终保留全部 PCI 功能）</summary>' + "".join(
         f'<article class="device-detail" id="{layout.node_id(group["bdf"])}"><strong>{_h(group["name"])}</strong>'
-        f'<p class="quiet">RootBus {_h(group.get("root_bus"))} · 实际 parent {_h(group.get("parent_bdf"))} · 仅视觉聚合，不代表物理 ASIC</p><div class="membership">' +
+        f'<p class="quiet">根总线 {_h(group.get("root_bus"))} · 直接上游 {_h(group.get("parent_bdf"))} · 仅视觉聚合，不代表物理 ASIC</p><div class="membership">' +
         " ".join(f'<a href="#{layout.node_id(member)}">{_h(member)}</a>' for member in group["members"]) + '</div></article>' for group in groups) + '</details>'
 
 
@@ -540,7 +540,7 @@ def _focus_html(out, topology):
         markup = _inline_svg(page["svg"], "focus-" + page["id"])
         templates.append(f'<template id="focus-template-{page["id"]}">{markup}</template>')
         counts = page["counts"]
-        label = (f'RootBus {page["root_bus"]} · NPU {",".join(map(str, page["npu_ids"])) or "—"}'
+        label = (f'根总线 {page["root_bus"]} · NPU {",".join(map(str, page["npu_ids"])) or "—"}'
                  f' · NIC {counts.get("nic", 0)} / NVMe {counts.get("nvme", 0)}')
         options.append(f'<option value="{index}">{_h(label)}</option>')
         pages.append({key: value for key, value in page.items() if key != "svg"})
@@ -552,9 +552,9 @@ def _focus_html(out, topology):
                  '<select id="focus-root" aria-label="选择关键端点根总线">' + "".join(options) + '</select>'
                  '<button type="button" id="root-next" aria-label="下一根总线">›</button>'
                  '<span id="root-page-number" class="quiet"></span><a id="root-download" download>下载本页 SVG ↗</a></div>')
-    omitted = ('<details class="details-box"><summary>关键端点视图省略的 PCI functions · '
+    omitted = ('<details class="details-box"><summary>关键端点视图省略的 PCI 功能 · '
                f'{len(focus["omitted_members"])} 项（完整树 / 精确概览 / 清单均保留）</summary>'
-               '<p class="quiet">这里只减少默认图的视觉内容；不删除数据、不跨过祖先节点补连线。所有 NIC / NVMe functions 仍各自独立。</p>'
+               '<p class="quiet">这里只减少默认图的视觉内容；不删除数据、不跨过祖先节点补连线。所有 NIC / NVMe 功能 仍各自独立。</p>'
                '<div class="membership">' + " ".join(f'<a href="#{layout.node_id(bdf)}">{_h(bdf)}</a>' for bdf in focus["omitted_members"]) + '</div></details>')
     first = _inline_svg(focus["pages"][0]["svg"], "focus-initial-" + focus["pages"][0]["id"]) if focus["pages"] else ""
     return info, first, "".join(templates), navigator, omitted
@@ -876,8 +876,8 @@ def render(out, topology, results, analysis, *, fleet=None):
               and (result.get("summary") or {}).get("verified") is True and result.get("validated", True) is not False
               for card in (result.get("case") or {}).get("cards", [])}
     untested = sorted(logical_ids - tested, key=lambda value: (not value.isdigit(), int(value) if value.isdigit() else value))
-    metrics = [(str(full_meta["pci_nodes"]), "PCI functions · 完整树"), (str(len(topology.get("roots", []))), "Linux root buses"),
-               (str(counts["npu"]), "NPU PCI functions"), (f"{counts['nic']} / {counts['nvme']}", "NIC / NVMe functions"),
+    metrics = [(str(full_meta["pci_nodes"]), "PCI 功能 · 完整树"), (str(len(topology.get("roots", []))), "Linux 根总线"),
+               (str(counts["npu"]), "NPU PCI 功能"), (f"{counts['nic']} / {counts['nvme']}", "NIC / NVMe 功能"),
                (f"{completed} / {len(results)}", "验证完成 / 已记录实验"),
                (f"{len(tested & logical_ids)} / {len(logical_ids)}" if logical_ids else "—", "有验证样本 / 已识别逻辑ID")]
     overview = '<div class="stats">' + "".join(f'<div class="stat"><div class="value">{_h(value)}</div><div class="label">{_h(label)}</div></div>' for value, label in metrics) + '</div>'
@@ -919,14 +919,14 @@ def render(out, topology, results, analysis, *, fleet=None):
                  COLLECTED=_h(topology.get("collected_at")), CSS=(assets / "report.css").read_text(encoding="utf-8") + report_views._CSS,
                  JS=(assets / "report.js").read_text(encoding="utf-8"), OVERVIEW=overview + _knowledge_legend(synthetic), CPU_CONTEXT=_cpu_context(topology),
                  HARDWARE_PROFILE=report_views.profile_html(profile),
-                 INTERCONNECT_VIEWS='<h3>UB / HCCS / 主机访问路径</h3><div class="fabric-view">' + _inline_svg(fabric_svg, "fabric") + '</div><h3>网卡与存储如何接入 PCIe</h3><p class="quiet">按 CPU / RootBus 展开每个分区。端口网络速率、PCIe 速率、存储型号分别标注；外部对端与机箱槽位需补充证据。</p>' + interconnect_view.panels_html(out, io_views),
+                 INTERCONNECT_VIEWS='<h3>UB / HCCS / 主机访问路径</h3><div class="fabric-view">' + _inline_svg(fabric_svg, "fabric") + '</div><h3>网卡与存储如何接入 PCIe</h3><p class="quiet">按 CPU / 根总线展开每个分区。端口网络速率、PCIe 速率、存储型号分别标注；外部对端与机箱槽位需补充证据。</p>' + interconnect_view.panels_html(out, io_views),
                  INTERCONNECT_TEMPLATE=_inline_svg(whole_svg, "interconnect"),
                  DETAILED_DRAWING='<a href="topology-machine-detail.svg">NIC/NVMe 逐设备展开图 ↗</a>' if detailed_drawing and detailed_drawing.get("status") == "complete" else '',
                  DRAWING_STATUS=_h("Graphviz · CPU → I/O → 端点" if drawing.get("status") == "complete" else "Graphviz 未完成，显示内置后备图；可下载 DOT 后重新渲染。"),
                  OVERVIEW_SVG=_inline_svg(overview_svg, "overview"), FULL_SVG=_inline_svg(full_svg, "full"),
                  MACHINE_SVG=_inline_svg(machine_svg, "machine"),
                  FOCUS_SVG=focus_svg, FOCUS_TEMPLATES=focus_templates, ROOT_NAVIGATOR=root_navigator,
-                 GRAPH_STATUS=f'{full_meta["pci_nodes"]} PCI functions · 概览折叠 {overview_meta["grouped_pci_nodes"]} 个叶子函数',
+                 GRAPH_STATUS=f'{full_meta["pci_nodes"]} 个 PCI 功能 · 概览折叠 {overview_meta["grouped_pci_nodes"]} 个叶子函数',
                  GROUPS=focus_omitted + _groups_html(overview_meta["groups"]), PCI_COUNT=str(full_meta["pci_nodes"]),
                  DEVICES=_device_details(topology, evidence), BANDWIDTH=report_views.wide_table_html(tables) + report_views.device_table_html(tables) + '<details class="details-box"><summary>逐 case 明细与状态</summary>' + _bandwidth_html(rows) + '</details>' + _timing_html(results) + _pmu_html(out, results),
                  COMPARISONS=_comparisons(analysis, evidence), FLEET=fleet_html, FINDINGS=_findings(analysis, evidence),

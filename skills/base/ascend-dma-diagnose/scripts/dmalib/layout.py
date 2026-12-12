@@ -12,8 +12,23 @@ COLORS = {
     "host": ("#fff2ce", "#c9ab5b"), "other": ("#f2f4f7", "#aab6c4"),
     "group": ("#f3f5f9", "#a6b4c5"),
 }
-ROLE_NAMES = {"endpoint": "Endpoint", "root_port": "Root Port", "switch_upstream": "Switch Upstream",
-              "switch_downstream": "Switch Downstream", "bridge": "Bridge", "host": "Host function"}
+ROLE_NAMES = {"endpoint": "端点", "root_port": "根端口", "switch_upstream": "交换桥上游端口",
+              "switch_downstream": "交换桥下游端口", "bridge": "PCI 桥", "host": "主机功能",
+              "other": "其他功能", "unknown": "未知", "group": "分组"}
+KIND_NAMES = {"npu": "NPU", "nic": "NIC", "nvme": "NVMe", "bridge": "PCI 桥",
+              "host": "主机功能", "other": "其他设备", "unknown": "未知", "group": "分组"}
+CONFIDENCE_NAMES = {"observed": "已观测", "measured": "实测", "derived": "推导", "inferred": "推断",
+                    "supported": "有证据支持", "confirmed": "已确认", "unknown": "未知",
+                    "calibrated": "已校准", "verified": "已核验",
+                    "synthetic": "合成示例", "synthetic_fixture": "合成示例"}
+
+
+def _known(value):
+    return "未知" if value is None or value == "unknown" else str(value)
+
+
+def _confidence(value):
+    return CONFIDENCE_NAMES.get(value, _known(value))
 
 
 def node_id(bdf):
@@ -82,7 +97,7 @@ def graph(topology, overview=False):
             key = "group-" + sha256(json.dumps(members).encode()).hexdigest()[:12]
             groups.append({"bdf": key, "kind": "group", "role": "group", "root_bus": root,
                            "parent_bdf": parent, "members": members,
-                           "name": f"{len(members)} 个 Host / Other 叶子函数"})
+                           "name": f"{len(members)} 个主机 / 其他叶子功能"})
             hidden.update(members)
     visible = {bdf: device for bdf, device in devices.items() if bdf not in hidden}
     visible.update({group["bdf"]: group for group in groups})
@@ -111,33 +126,33 @@ def _npu_descendants(bdf, children, devices, trail=None):
 
 
 def _labels(device, mappings, io_map, compact=False):
-    kind, role = device.get("kind", "other"), device.get("role", "other")
+    kind, role = device.get("kind") or "other", device.get("role") or "unknown"
     if kind == "group":
         return [device["name"], "概览折叠 · 非物理设备", "精确成员见详情 / 全树", _short(", ".join(device["members"]), 38)]
     role_label = ROLE_NAMES.get(role, role)
     if device.get("role_source") == "pci_class_inference":
         role_label += " · 类别推定"
-    lines = [_short(f"{kind.upper()} · {role_label}", 43), device["bdf"]]
+    lines = [_short(f"{KIND_NAMES.get(kind, kind)} · {role_label}", 43), device["bdf"]]
     if not compact or kind in ("nic", "nvme"):
         lines.append(_short(device.get("name") or "名称未采集"))
     npu = mappings.get(device["bdf"], [])
     if npu:
-        ids = [f"L{m.get('logical_id', '?')} / P{m.get('physical_id', '?')}" for m in npu]
+        ids = [f"逻辑 {_known(m.get('logical_id'))} / 物理 {_known(m.get('physical_id'))}" for m in npu]
         lines.append(_short("NPU " + ", ".join(ids)))
         if not all(m.get("mapping_verified") is True for m in npu):
             lines.append("逻辑卡 ↔ BDF 映射未验证")
     link = device.get("link") or {}
     if link or role in ("root_port", "switch_upstream", "switch_downstream", "endpoint"):
-        lines.extend([_short(link_text(link) + " / max " + link_text(link, True), 43)] if compact else
+        lines.extend([_short(link_text(link) + " / 能力 " + link_text(link, True), 43)] if compact else
                      ["当前 " + link_text(link), "能力 " + link_text(link, True)])
     socket, numa = device.get("cpu_socket"), device.get("numa_node")
-    lines.append(f"Socket {socket if socket is not None else '?'} · NUMA {numa if numa is not None else '?'}")
+    lines.append(f"CPU 插槽 {_known(socket)} · NUMA {_known(numa)}")
     for item in io_map.get(device["bdf"], []):
         unit = item.get("unit_id")
-        unit_label = str(unit) if unit is not None else "?"
+        unit_label = str(unit) if unit is not None else "未知"
         if unit is None and item.get("unit_candidates"):
             unit_label += " 候选 " + "/".join(map(str, item["unit_candidates"]))
-        lines.append(_short(f"{item.get('unit_kind', 'I/O')} {unit_label} · {item.get('confidence', 'unknown')}"))
+        lines.append(_short(f"{item.get('unit_kind', 'I/O')} {unit_label} · {_confidence(item.get('confidence'))}"))
     if device.get("dsn") and not compact:
         lines.append(_short("DSN " + str(device["dsn"])))
     return [_short(line, 35) for line in lines] if compact else lines
@@ -206,30 +221,30 @@ def _render_svg(topology, overview=False, href_prefix="report.html", compact=Fal
              f'data-visible-pci-node-count="{len(nodes) - len(model["groups"])}" data-pci-edge-count="{len(model["actual_edges"])}" '
              f'data-rendered-edge-count="{len(model["edges"])}" data-view="{"focus" if compact else "overview" if overview else "full"}">',
              '<title id="topology-title">PCIe 可观测父子拓扑</title>',
-             '<desc id="topology-desc">每个 PCI function 独立显示；根总线是逻辑归属，不代表共享物理线缆；DSN 不合并芯片。'
+             '<desc id="topology-desc">每个 PCI 功能独立显示；根总线是逻辑归属，不代表共享物理线缆；DSN 不合并芯片。'
              '链路标签为端口报告，PCI 层级内部边不冒充物理线缆。完整 BDF、命令和原始证据在报告详情。</desc>',
              '<style>text{font-family:ui-sans-serif,system-ui,-apple-system,"Noto Sans CJK SC",sans-serif;fill:#1c3046}'
              '.muted{fill:#5f748b}.node{cursor:pointer}.node:hover rect{stroke-width:3}.shared{stroke:#d18130}'
              '.wire{stroke:#8ca3b9}.context{stroke:#aab7c7;stroke-dasharray:6 5}.edge-label{font-size:11px;fill:#52677e;paint-order:stroke;stroke:#f6f9fc;stroke-width:5px;stroke-linejoin:round}</style>',
              f'<rect width="{width}" height="{height}" fill="#f6f9fc"/>',
              f'<text x="38" y="{38 if compact else 48}" font-size="{23 if compact else 27}" font-weight="750">{escape(str(topology.get("host", "主机未采集")))} · PCIe 拓扑 / {"关键端点局部页" if compact else "概览" if overview else "完整树"}</text>',
-             f'<text x="40" y="{66 if compact else 80}" font-size="{12 if compact else 14}" class="muted">{len(model["devices"])} PCI functions · '
+             f'<text x="40" y="{66 if compact else 80}" font-size="{12 if compact else 14}" class="muted">{len(model["devices"])} 个 PCI 功能 · '
              f'{len(model["actual_edges"])} 已知父子关系 · NPU {counts["npu"]} / NIC {counts["nic"]} / NVMe {counts["nvme"]}</text>',
-             ('<text x="40" y="90" font-size="11" class="muted">局部投影：NPU / NIC / NVMe 与实际祖先；完整数据见全树。虚线为桥内部层级，不按 DSN 合并 ASIC。</text>' if compact else
+             ('<text x="40" y="90" font-size="11" class="muted">局部投影：NPU / NIC / NVMe 与记录的祖先；完整数据见全树。虚线为桥内部层级，不按 DSN 合并 ASIC。</text>' if compact else
               '<text x="40" y="110" font-size="13" class="muted">实线：端口相邻链路　虚线：逻辑归属 / 桥内部层级　橙色：多个 NPU 的共同上游路径（因果尚需实验）</text>'),
              '' if compact else '<text x="40" y="137" font-size="13" class="muted">同 RootBus ≠ 同一物理 PCIe 链路；DSN 仅作观测字段，绝不据此合并物理 ASIC。点击任一节点查看证据。</text>',
-             '' if compact else '<text x="40" y="162" font-size="11" class="muted">measured: PCI / 端口记录　derived: 共同祖先 / 编码上界　inferred: 类别推定角色　unknown: 未采集 / 未验证</text>']
+             '' if compact else '<text x="40" y="162" font-size="11" class="muted">实测：PCI / 端口记录　推导：共同祖先 / 编码上界　推断：类别推定角色　未知：未采集 / 未验证</text>']
     for panel in panels:
         info, start, end = panel["info"], panel["start"], panel["end"]
         socket, numa = info.get("cpu_socket"), info.get("numa_node")
         parts.extend([f'<rect x="24" y="{start}" width="{width - 48}" height="{end - start}" rx="16" fill="#edf2f8" stroke="#dae4ef"/>',
-                      f'<text x="44" y="{start + 31}" font-size="18" font-weight="700">RootBus {escape(panel["root"])}</text>',
-                      f'<text x="44" y="{start + 56}" font-size="13" class="muted">Socket {escape(str(socket if socket is not None else "?"))} · NUMA {escape(str(numa if numa is not None else "?"))} · {len(panel["members"])} 可见节点</text>',
+                      f'<text x="44" y="{start + 31}" font-size="18" font-weight="700">RootBus {escape(_known(panel["root"]))}</text>',
+                      f'<text x="44" y="{start + 56}" font-size="13" class="muted">CPU 插槽 {escape(_known(socket))} · NUMA {escape(_known(numa))} · {len(panel["members"])} 个可见节点</text>',
                       f'<text x="44" y="{start + 80}" font-size="12" class="muted">RootBus 为 Linux 逻辑根总线</text>'])
         # A socket/NUMA box is association context, never a measured wire.
         cpu_name = _short(topology.get("cpu", {}).get("model_name") or "CPU 型号未采集", 30 if compact else 35)
         parts.extend([f'<rect x="44" y="{start + 115}" width="{220 if compact else 274}" height="102" rx="12" fill="#fff1c9" stroke="#d5bd77"/>',
-                      f'<text x="59" y="{start + 141}" font-size="{12 if compact else 14}" font-weight="700">{"" if compact else "CPU "}Socket {escape(str(socket if socket is not None else "?"))} / NUMA {escape(str(numa if numa is not None else "?"))}</text>',
+                      f'<text x="59" y="{start + 141}" font-size="{12 if compact else 14}" font-weight="700">CPU 插槽 {escape(_known(socket))} / NUMA {escape(_known(numa))}</text>',
                       f'<text x="59" y="{start + 166}" font-size="12">{escape(cpu_name)}</text>',
                       f'<text x="59" y="{start + 192}" font-size="12" class="muted">NUMA / 固件归属，非物理线速</text>'])
     descendants = {bdf: _npu_descendants(bdf, children, nodes) for bdf in nodes}
@@ -250,8 +265,8 @@ def _render_svg(topology, overview=False, href_prefix="report.html", compact=Fal
         parts.append(f'<g class="pci-edge {css}" data-parent="{escape(parent, quote=True)}" data-child="{escape(child, quote=True)}" '
                      f'data-relation="{"link" if wire else "hierarchy"}" data-evidence-kind="measured" '
                      f'data-classification-kind="derived"><title>{escape(parent)} → {escape(child)}; '
-                     f'measured: actual immediate PCI parent; derived: rendering style from reported port roles; '
-                     f'physical ASIC identity unknown; evidence: {escape(str(nodes[child].get("evidence_refs", [])))}</title>'
+                     f'实测：记录的直接 PCI 父节点；推导：依据已报告的端口角色选择绘制样式；'
+                     f'物理 ASIC 身份未知；证据：{escape(str(nodes[child].get("evidence_refs", [])))}</title>'
                      f'<path d="M{x1},{py} H{middle} V{cy} H{x2}" fill="none" stroke-width="{3 if shared else 1.8}"/>'
                      f'<text x="{x1 + 8}" y="{cy - 10}" class="edge-label">{escape(_short(label, 16 if compact else 22))}</text></g>')
     for bdf, device in nodes.items():
@@ -326,7 +341,7 @@ def focus_pages(topology):
                 omitted_members=sorted(set(devices) - included), source_pci_nodes=len(devices),
                 source_pci_edges=sum(device.get("parent_bdf") in devices and device.get("parent_bdf") != bdf
                                      for bdf, device in devices.items()),
-                note="Focus shows NPU/NIC/NVMe and actual PCI ancestors only. All omitted BDFs remain in full/overview/details; no shortcut edges.")
+                note="局部页仅显示 NPU/NIC/NVMe 及其记录的 PCI 祖先。省略的 BDF 均保留在完整树、概览和详情中；不添加跨层连线。")
 
 
 def _render_machine_svg(topology):
@@ -348,10 +363,10 @@ def _render_machine_svg(topology):
             required.add(bdf); trail.add(bdf)
             parent = devices[bdf].get("parent_bdf")
             if parent and parent not in devices:
-                warnings.append(f"{bdf}: missing parent {parent}; no replacement edge")
+                warnings.append(f"{bdf}：父节点 {parent} 缺失；不补画替代连线")
             bdf = parent
         if bdf in trail:
-            warnings.append(f"{bdf}: cyclic PCI parent chain; inspect full evidence")
+            warnings.append(f"{bdf}：PCI 父链存在环；请检查完整证据")
     exact_edges = sorted((devices[bdf].get("parent_bdf"), bdf) for bdf in required
                          if devices[bdf].get("parent_bdf") in required and devices[bdf].get("parent_bdf") != bdf)
     root_info = {str(root.get("root_bus")): root for root in topology.get("roots", [])}
@@ -380,11 +395,11 @@ def _render_machine_svg(topology):
         for bdf in bdfs:
             for item in io[bdf]:
                 unit = item.get("unit_id")
-                label = f"{item.get('unit_kind', 'I/O')} {unit if unit is not None else '?'}"
+                label = f"{item.get('unit_kind', 'I/O')} {_known(unit)}"
                 if unit is None and item.get("unit_candidates"):
-                    label += " candidates " + "/".join(map(str, item["unit_candidates"]))
-                labels.add(label + " " + str(item.get("confidence", "unknown")))
-        return "; ".join(sorted(labels)) or "I/O unit unknown"
+                    label += " 候选 " + "/".join(map(str, item["unit_candidates"]))
+                labels.add(label + " " + _confidence(item.get("confidence")))
+        return "；".join(sorted(labels)) or "I/O 单元未知"
 
     root_groups = defaultdict(list)
     for bdf in npu:
@@ -497,22 +512,22 @@ def _render_machine_svg(topology):
              f'data-source-pci-node-count="{len(devices)}">',
              '<style>' + css + '</style>', f'<rect width="{width}" height="{height}" fill="#f6f9fc"/>',
              f'<text x="32" y="42" font-size="29" font-weight="750">{escape(str(topology.get("host", "主机")))} · 整机 I/O 概览</text>',
-             f'<text x="34" y="72" font-size="15" class="muted">NPU {len(npu)} functions / NIC {len(nic)} / NVMe {len(nvme)} · 完整来源 {len(devices)} PCI functions；本图精确画出 {len(exact_edges)} 条 NPU 祖先父边</text>',
-             '<text x="34" y="98" font-size="14" class="muted">按真实 socket 归属分列；RootBus 框仅逻辑分组，同 RootBus ≠ 共享一根 wire。所有祖先逐节点保留，不据 DSN 合并 ASIC。</text>',
-             '<text x="34" y="123" font-size="13" class="muted">实线 / 虚线都来自实际 PCI parent；虚线区分桥内部层级。橙色只是多 NPU 共同上游；NIC/NVMe 列表不冒充直连。点击设备到细页。</text>']
+             f'<text x="34" y="72" font-size="15" class="muted">NPU {len(npu)} 个功能 / NIC {len(nic)} / NVMe {len(nvme)} · 完整来源 {len(devices)} 个 PCI 功能；本图精确画出 {len(exact_edges)} 条 NPU 祖先父边</text>',
+             '<text x="34" y="98" font-size="14" class="muted">按记录的 CPU 插槽归属分列；RootBus 框仅逻辑分组，同 RootBus ≠ 共享一根物理线缆。所有祖先逐节点保留，不据 DSN 合并 ASIC。</text>',
+             '<text x="34" y="123" font-size="13" class="muted">实线 / 虚线都来自记录的直接 PCI 父节点；虚线区分桥内部层级。橙色只是多 NPU 共同上游；NIC/NVMe 列表不冒充直连。点击设备到细页。</text>']
     for panel in socket_plans:
         socket, x, y = panel["socket"], panel["x"], panel["y"]
         socket_npus = {bdf for root in panel["roots"] for bdf in root_groups[root]}
         numa = [str(item.get("id")) for item in topology.get("numa_nodes", []) if item.get("socket") == socket]
         parts.extend([f'<rect x="{x}" y="{y}" width="{column_width}" height="{panel["end"] - y}" rx="17" fill="#eaf0f7" stroke="#d2dfeb"/>',
-                      f'<text x="{x + 18}" y="{y + 31}" font-size="25" font-weight="750">CPU Socket {escape(str(socket if socket is not None else "?"))} · NPU {len(socket_npus)}</text>',
+                      f'<text x="{x + 18}" y="{y + 31}" font-size="25" font-weight="750">CPU 插槽 {escape(_known(socket))} · NPU {len(socket_npus)}</text>',
                       f'<text x="{x + 18}" y="{y + 58}" font-size="14">{escape(_short(topology.get("cpu", {}).get("model_name") or "CPU 型号未知", 100))}</text>',
-                      f'<text x="{x + 18}" y="{y + 80}" font-size="13" class="muted">NUMA {escape(", ".join(numa) or "?")} · {escape(_short(io_label(socket_npus), 125))}</text>'])
+                      f'<text x="{x + 18}" y="{y + 80}" font-size="13" class="muted">NUMA {escape(", ".join(numa) or "未知")} · {escape(_short(io_label(socket_npus), 125))}</text>'])
     for plan in plans:
         x, y = plan["x"], plan["y"]
         parts.extend([f'<rect x="{x + 10}" y="{y}" width="{column_width - 20}" height="{plan["height"]}" rx="10" fill="#fbfcfe" stroke="#cbd9e6" stroke-dasharray="5 4"/>',
-                      f'<text x="{x + 23}" y="{y + 26}" font-size="17" font-weight="700">RootBus {escape(plan["root"])}</text>',
-                      f'<text x="{x + 270}" y="{y + 26}" font-size="14" class="muted">{escape(_short(io_label(plan["npus"]), 100))} · logical grouping</text>'])
+                      f'<text x="{x + 23}" y="{y + 26}" font-size="17" font-weight="700">RootBus {escape(_known(plan["root"]))}</text>',
+                      f'<text x="{x + 270}" y="{y + 26}" font-size="14" class="muted">{escape(_short(io_label(plan["npus"]), 100))} · 逻辑分组</text>'])
     full_children = defaultdict(list)
     for parent, child in exact_edges:
         full_children[parent].append(child)
@@ -532,14 +547,14 @@ def _render_machine_svg(topology):
             path = f"M{x1},{y1} H{right} V{bottom} H{left} V{y2} H{x2}"
         parts.append(f'<g class="machine-pci-edge{" internal" if internal else ""}{" shared" if shared else ""}" '
                      f'data-parent="{escape(parent, quote=True)}" data-child="{escape(child, quote=True)}" '
-                     f'data-evidence-kind="measured" data-classification-kind="derived"><title>{escape(parent)} → {escape(child)}; actual immediate PCI parent; '
-                     f'{"internal hierarchy" if internal else "port adjacency"}; classification derived from reported roles</title><path d="{path}"/></g>')
+                     f'data-evidence-kind="measured" data-classification-kind="derived"><title>{escape(parent)} → {escape(child)}；记录的直接 PCI 父节点；'
+                     f'{"桥内部层级" if internal else "端口相邻关系"}；依据已报告的角色推导分类</title><path d="{path}"/></g>')
     for bdf, box in positions.items():
         device = devices[bdf]
         x, y, w, h = box["x"], box["y"], box["width"], box["height"]
         fill, stroke = COLORS.get(device.get("kind"), COLORS["other"])
-        ids = [str(item.get("logical_id", "?")) for item in mappings[bdf]]
-        primary = ("NPU " + "/".join(ids)) if bdf in npu else ROLE_NAMES.get(device.get("role"), device.get("role", "PCI function"))
+        ids = [_known(item.get("logical_id")) for item in mappings[bdf]]
+        primary = ("NPU " + "/".join(ids)) if bdf in npu else ROLE_NAMES.get(device.get("role"), device.get("role") or "PCI 功能")
         primary = _short(primary, 23)
         attrs = " ".join(f'data-{key}="{box[key]}"' for key in ("x", "y", "width", "height"))
         tooltip = escape(json.dumps(dict(bdf=bdf, parent_bdf=device.get("parent_bdf"), root_bus=device.get("root_bus"),
@@ -560,7 +575,7 @@ def _render_machine_svg(topology):
         parts.append(f'<a class="machine-inventory-member" data-bdf="{escape(bdf, quote=True)}" href="report.html#{node_id(bdf)}">'
                      f'<title>{escape(json.dumps(dict(bdf=bdf, kind=device.get("kind"), parent_bdf=parent, root_bus=device.get("root_bus"), link=device.get("link")), ensure_ascii=False))}</title>'
                      f'<text x="{x}" y="{y}" font-size="11.5" font-weight="650">{escape(str(device.get("kind", "other")).upper())} {escape(bdf)}</text>'
-                     f'<text x="{x}" y="{y + 15}" font-size="9.5" class="muted">{escape(_short(link_text(device.get("link") or {}) + " / parent " + str(parent or "?"), 42))}</text></a>')
+                     f'<text x="{x}" y="{y + 15}" font-size="9.5" class="muted">{escape(_short(link_text(device.get("link") or {}) + " / 父节点 " + _known(parent), 42))}</text></a>')
 
     for plan in plans:
         if not plan["inventory"]:
@@ -577,7 +592,7 @@ def _render_machine_svg(topology):
         parts.append(f'<text x="{x}" y="{y}" font-size="15" font-weight="700">其他 RootBus 的 NIC / NVMe 名录（不画猜测连线）</text>')
         y += 27
         for root, values in sorted(panel["extras"].items()):
-            parts.append(f'<text x="{x}" y="{y}" font-size="12" class="muted">RootBus {escape(root)}</text>')
+            parts.append(f'<text x="{x}" y="{y}" font-size="12" class="muted">RootBus {escape(_known(root))}</text>')
             y += 25
             for bdf in values:
                 inventory_card(bdf, x + 8, y); y += 43
@@ -588,7 +603,7 @@ def _render_machine_svg(topology):
                 nic_bdfs=sorted(nic), nvme_bdfs=sorted(nvme), exact_parent_edges=exact_edges,
                 omitted_bdfs=sorted(set(devices) - represented), warnings=warnings,
                 source_pci_nodes=len(devices), source_pci_edges=len(graph(topology)["actual_edges"]),
-                boxes=positions, note="Exact NPU ancestor edges; NIC/NVMe are inventory lists, never synthetic CPU links. RootBus panels are logical grouping.")
+                boxes=positions, note="精确显示 NPU 祖先父边；NIC/NVMe 仅为设备名录，不添加虚构的 CPU 连线。RootBus 框仅表示逻辑分组。")
     membership = {key: meta[key] for key in ("npu_bdfs", "context_bdfs", "nic_bdfs", "nvme_bdfs", "omitted_bdfs", "exact_parent_edges")}
     parts.append('<metadata id="machine-membership">' + escape(json.dumps(membership, ensure_ascii=False)) + '</metadata></svg>')
     return "".join(parts), meta
@@ -602,11 +617,11 @@ def _with_origin_notice(topology, content, metadata):
     import re
     content=re.sub(r'viewBox="([^"]+)"',lambda m:'viewBox="'+' '.join(m[1].split()[:3]+[str(new_height)])+'"',content,count=1)
     content=re.sub(r'(<svg\b[^>]*?)height="[^"]+"',lambda m:m[1]+'height="'+str(new_height)+'"',content,count=1)
-    content=content.replace('<svg ','<svg data-origin="synthetic" ',1)
+    content=content.replace('<svg ','<svg data-origin="synthetic" data-fixture-kind="SYNTHETIC_FIXTURE" ',1)
     content=content.replace('data-evidence-kind="measured"','data-evidence-kind="synthetic"')
-    content=content.replace('actual immediate PCI parent','fictional example PCI parent').replace('来自实际 PCI parent','来自虚构示例 PCI parent').replace('measured:','synthetic:')
-    notice=('<metadata id="data-origin">synthetic_fixture; invented example; no real machine</metadata>'
-            +'<text x="16" y="'+str(old_height+23)+'" font-size="15" fill="#9a5800">合成示例 / SYNTHETIC — 全部连接和数值均为编造，不代表真实机器或采集</text>')
+    content=content.replace('记录的直接 PCI 父节点','虚构示例的直接 PCI 父节点').replace('实测：','合成：')
+    notice=('<metadata id="data-origin">synthetic_fixture；虚构示例；不代表真实机器</metadata>'
+            +'<text x="16" y="'+str(old_height+23)+'" font-size="15" fill="#9a5800">合成示例（非实测）— 全部连接和数值均为编造，不代表真实机器或采集</text>')
     content=content.replace('</svg>',notice+'</svg>')
     return content,dict(metadata,height=new_height,data_origin='synthetic')
 

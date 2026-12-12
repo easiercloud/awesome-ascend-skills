@@ -68,6 +68,12 @@ python3 scripts/dma.py run --out runs/dma --cards all \
 
 `--performance record` 只记录，`require` 核验现有 governor，`set` 在本轮修改并恢复 governor。用户明确要求高性能时，使用 `set` 或以 `require` 证明已满足；不能只写“已优化”。这不代表 BIOS/BMC 高性能、DDR/NPS 或内存通道配置已核验，缺少的硬件证据单独列出。
 
+## 图表语言
+
+生成的图和报告默认用中文。标题、图例、坐标轴、注释、状态、悬浮说明和结论都写中文；CPU、NPU、PCIe、UB、IOM/IIO、BDF 等专有名词，以及设备型号、接口名、命令、单位和原始标识保留原文。比如显示“当前速率 / 最大能力 / 未知 / 已核验”，不要直接显示 `current / max / unknown / verified`。
+
+CSV 列名、JSON 字段、状态码与原始命令输出保持接口约定，在展示层提供中文解释，不为改语言改变数据。PNG、SVG、HTML 和公开预览一并检查中文字体、缺字、遮挡与截断；用户明确指定其他语言时按其要求执行。
+
 ## 三组交付
 
 1. 独立 `dma_bandwidth.csv`、`dma_bandwidth.md`、`dma_bandwidth.html`：每行是机器 × solo/并发 × 方向 × pinned/pageable，每列 `cardN_GBs` 对应实际 logical ID。沿用测试包的宽表布局；缓冲区、迭代、预热、重复次数保留在行内。BDF / CPU / NUMA / IOM/IIO 另存 `device-map.csv`，状态和字节量见 `bandwidth-details.csv`。原长表 `bandwidth.csv` 继续提供。表格由随包 Python 代码生成，不手抄数值、不用模型临时拼表。

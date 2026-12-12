@@ -9,19 +9,19 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(30.24 605.04)">
 <title>PublicCapability</title>
 <polygon fill="#f3f6fc" stroke="none" points="-30.24,30.24 -30.24,-605.04 927.04,-605.04 927.04,30.24 -30.24,30.24"/>
-<text xml:space="preserve" text-anchor="middle" x="448.4" y="-557.3" font-family="sans-serif" font-size="15.00" fill="#5b6c85">PUBLIC SPECIFICATION • NOT A MEASURED SERVER TOPOLOGY</text>
+<text xml:space="preserve" text-anchor="middle" x="448.4" y="-557.3" font-family="sans-serif" font-size="15.00" fill="#5b6c85">公开白皮书规格示意（非实测服务器拓扑）</text>
 <!-- host -->
 <g id="node1" class="node">
 <title>host</title>
 <path fill="#e6edf8" stroke="#718cb5" stroke-width="1.4" d="M537.6,-548.8C537.6,-548.8 93.6,-548.8 93.6,-548.8 87.6,-548.8 81.6,-542.8 81.6,-536.8 81.6,-536.8 81.6,-503.68 81.6,-503.68 81.6,-497.68 87.6,-491.68 93.6,-491.68 93.6,-491.68 537.6,-491.68 537.6,-491.68 543.6,-491.68 549.6,-497.68 549.6,-503.68 549.6,-503.68 549.6,-536.8 549.6,-536.8 549.6,-542.8 543.6,-548.8 537.6,-548.8"/>
-<text xml:space="preserve" text-anchor="middle" x="315.6" y="-524.14" font-family="sans-serif" font-size="13.00" fill="#182942">Host CPU / DDR / NUMA</text>
+<text xml:space="preserve" text-anchor="middle" x="315.6" y="-524.14" font-family="sans-serif" font-size="13.00" fill="#182942">主机 CPU / DDR / NUMA</text>
 <text xml:space="preserve" text-anchor="middle" x="315.6" y="-508.54" font-family="sans-serif" font-size="13.00" fill="#182942">型号、数量与内存配置：未公开确认</text>
 </g>
 <!-- io -->
 <g id="node2" class="node">
 <title>io</title>
 <path fill="#f0f2f6" stroke="#bac9dc" stroke-width="1.4" d="M537.6,-433.68C537.6,-433.68 93.6,-433.68 93.6,-433.68 87.6,-433.68 81.6,-427.68 81.6,-421.68 81.6,-421.68 81.6,-388.56 81.6,-388.56 81.6,-382.56 87.6,-376.56 93.6,-376.56 93.6,-376.56 537.6,-376.56 537.6,-376.56 543.6,-376.56 549.6,-382.56 549.6,-388.56 549.6,-388.56 549.6,-421.68 549.6,-421.68 549.6,-427.68 543.6,-433.68 537.6,-433.68"/>
-<text xml:space="preserve" text-anchor="middle" x="315.6" y="-409.02" font-family="sans-serif" font-size="13.00" fill="#182942">Host I/O / Root Port / Switch</text>
+<text xml:space="preserve" text-anchor="middle" x="315.6" y="-409.02" font-family="sans-serif" font-size="13.00" fill="#182942">主机 I/O / 根端口 / 交换机</text>
 <text xml:space="preserve" text-anchor="middle" x="315.6" y="-393.42" font-family="sans-serif" font-size="13.00" fill="#182942">IOM / IIO、根总线、桥链与共享路径：未知</text>
 </g>
 <!-- host&#45;&gt;io -->
@@ -41,7 +41,7 @@
 <g id="edge2" class="edge">
 <title>io&#45;&gt;npu</title>
 <path fill="none" stroke="#91a2b7" stroke-dasharray="5,2" d="M315.6,-375.87C315.6,-358.46 315.6,-336.23 315.6,-318.89"/>
-<text xml:space="preserve" text-anchor="middle" x="410.05" y="-344.56" font-family="sans-serif" font-size="10.00" fill="#5b6c85">仅NPU支持PCIe 5.0 ×16；Host链路与当前协商未知</text>
+<text xml:space="preserve" text-anchor="middle" x="408.1" y="-344.56" font-family="sans-serif" font-size="10.00" fill="#5b6c85">仅NPU支持PCIe 5.0 ×16；主机链路与当前协商未知</text>
 </g>
 <!-- storage -->
 <g id="node8" class="node">
@@ -54,8 +54,8 @@
 <!-- io&#45;&gt;storage -->
 <g id="edge7" class="edge">
 <title>io&#45;&gt;storage</title>
-<path fill="none" stroke="#91a2b7" stroke-dasharray="5,2" d="M449.45,-375.87C470.95,-369.6 492.68,-362.2 512.6,-353.56 601.08,-315.21 690.67,-246 740.88,-203.83"/>
-<text xml:space="preserve" text-anchor="middle" x="702.35" y="-287" font-family="sans-serif" font-size="10.00" fill="#5b6c85">未知设备；不推定归属</text>
+<path fill="none" stroke="#91a2b7" stroke-dasharray="5,2" d="M443.93,-375.88C465.86,-369.54 488.15,-362.11 508.6,-353.56 598.48,-316 689.37,-246.53 740.3,-204.1"/>
+<text xml:space="preserve" text-anchor="middle" x="700.67" y="-287" font-family="sans-serif" font-size="10.00" fill="#5b6c85">未知设备；不推定归属</text>
 </g>
 <!-- ai -->
 <g id="node4" class="node">
@@ -75,7 +75,7 @@
 <g id="node5" class="node">
 <title>memory</title>
 <path fill="#e9f6f2" stroke="#6eaf9f" stroke-width="1.4" d="M397.2,-203.44C397.2,-203.44 234,-203.44 234,-203.44 228,-203.44 222,-197.44 222,-191.44 222,-191.44 222,-142.72 222,-142.72 222,-136.72 228,-130.72 234,-130.72 234,-130.72 397.2,-130.72 397.2,-130.72 403.2,-130.72 409.2,-136.72 409.2,-142.72 409.2,-142.72 409.2,-191.44 409.2,-191.44 409.2,-197.44 403.2,-203.44 397.2,-203.44"/>
-<text xml:space="preserve" text-anchor="middle" x="315.6" y="-178.78" font-family="sans-serif" font-size="13.00" fill="#182942">Memory / L2</text>
+<text xml:space="preserve" text-anchor="middle" x="315.6" y="-178.78" font-family="sans-serif" font-size="13.00" fill="#182942">设备内存 / L2</text>
 <text xml:space="preserve" text-anchor="middle" x="315.6" y="-163.18" font-family="sans-serif" font-size="13.00" fill="#182942">芯片容量与带宽</text>
 <text xml:space="preserve" text-anchor="middle" x="315.6" y="-147.58" font-family="sans-serif" font-size="13.00" fill="#182942">见带来源规格表</text>
 </g>
@@ -103,7 +103,7 @@
 <g id="node7" class="node">
 <title>peers</title>
 <path fill="#f5f1fa" stroke="#ac9ac1" stroke-width="1.4" d="M640.8,-72.72C640.8,-72.72 434.4,-72.72 434.4,-72.72 428.4,-72.72 422.4,-66.72 422.4,-60.72 422.4,-60.72 422.4,-12 422.4,-12 422.4,-6 428.4,0 434.4,0 434.4,0 640.8,0 640.8,0 646.8,0 652.8,-6 652.8,-12 652.8,-12 652.8,-60.72 652.8,-60.72 652.8,-66.72 646.8,-72.72 640.8,-72.72"/>
-<text xml:space="preserve" text-anchor="middle" x="537.6" y="-48.06" font-family="sans-serif" font-size="13.00" fill="#182942">Peer / 网络扩展</text>
+<text xml:space="preserve" text-anchor="middle" x="537.6" y="-48.06" font-family="sans-serif" font-size="13.00" fill="#182942">互联对端 / 网络扩展</text>
 <text xml:space="preserve" text-anchor="middle" x="537.6" y="-32.46" font-family="sans-serif" font-size="13.00" fill="#182942">实际对端、端口占用</text>
 <text xml:space="preserve" text-anchor="middle" x="537.6" y="-16.86" font-family="sans-serif" font-size="13.00" fill="#182942">与布线：未知</text>
 </g>

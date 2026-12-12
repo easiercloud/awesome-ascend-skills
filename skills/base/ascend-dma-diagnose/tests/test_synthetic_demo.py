@@ -65,6 +65,8 @@ class SyntheticDemoTests(unittest.TestCase):
                 text=svg.read_text()
                 self.assertIn('data-origin="synthetic"',text,svg.name)
                 self.assertIn('SYNTHETIC',text,svg.name)
+                self.assertIn('data-fixture-kind="SYNTHETIC_FIXTURE"',text,svg.name)
+                self.assertIn('合成示例（非实测）',text,svg.name)
                 self.assertNotIn('data-evidence-kind="measured"',text,svg.name)
 
     def test_demo_is_rejected_before_any_hardware_executor_or_output_creation(self):

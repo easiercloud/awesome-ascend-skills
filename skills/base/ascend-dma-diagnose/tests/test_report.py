@@ -371,7 +371,7 @@ def test_knowledge_type_is_separate_from_experiment_decision_and_link_warnings_c
     assert "open" not in warning
     main = next(attrs for tag, attrs in parser.tags if tag == "article" and attrs.get("data-finding-id") == "path-cause")
     assert main["data-knowledge-kind"] == "inferred"
-    assert "实验判断" in html and "inferred 与 confirmed 可以并存" in html
+    assert "实验判断" in html and "“推断”与“已确认”可以并存" in html
     assert all(f'data-knowledge-kind="{kind}"' in html for kind in ("measured", "derived", "inferred", "unknown"))
 
 
@@ -420,8 +420,8 @@ def test_socket_count_does_not_invent_zero_based_physical_socket_ids(tmp_path):
     for mapping in top["io_mapping"]:
         mapping["socket"] = 3
     html = report.render(tmp_path, top, [], {})["report"].read_text()
-    assert "CPU Socket 3" in html
-    assert "CPU Socket 0" not in html
+    assert "CPU 插槽 3" in html
+    assert "CPU 插槽 0" not in html
 
 
 def pmu_result_fixture(tmp_path, scope=True):

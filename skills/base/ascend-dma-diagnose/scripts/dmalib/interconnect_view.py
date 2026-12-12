@@ -25,15 +25,15 @@ def _element(parent, tag, text=None, **attrs):
 
 def _load(out, name):
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+\.svg", name):
-        raise ValueError("drawing path must be a generated SVG basename")
+        raise ValueError("绘图路径必须是生成的 SVG 文件名")
     root = out.resolve(); path = (root / name).resolve(); path.relative_to(root)
     source = path.read_text(encoding="utf-8")
     svg = ET.fromstring(source)
     if svg.tag != "{" + NS + "}svg":
-        raise ValueError("drawing must be SVG")
+        raise ValueError("绘图必须为 SVG")
     view = [float(v) for v in svg.attrib["viewBox"].replace(",", " ").split()]
     if len(view) != 4 or not all(math.isfinite(v) for v in view) or view[2] <= 0 or view[3] <= 0:
-        raise ValueError("invalid drawing geometry")
+        raise ValueError("绘图尺寸无效")
     return svg, view[2], view[3], sha256(source.encode()).hexdigest()
 
 
@@ -62,9 +62,11 @@ def compose(out, topology, io_info, *, fabric_path="topology-fabric.svg"):
     root = ET.Element("{" + NS + "}svg", dict(viewBox="0 0 2400 100", width="2400", height="100", role="img"))
     synthetic = (topology.get("provenance") or {}).get("data_origin") in ("synthetic", "synthetic_fixture")
     root.set("data-origin", "synthetic" if synthetic else "recorded")
-    _element(root, "title", "CPU / NPU / peer fabric / network / storage interconnect views")
+    if synthetic:
+        root.set("data-fixture-kind", "SYNTHETIC_FIXTURE")
+    _element(root, "title", "CPU / NPU / 逻辑互联 / 网络 / 存储连接视图")
     background = _element(root, "rect", x=0, y=0, width=width, height=100, fill="#f2f6fb")
-    _element(root, "text", (topology.get("host") or "Host") + " · 整机互联总览" + (" · SYNTHETIC FIXTURE · 非实测" if synthetic else ""), x=pad, y=52,
+    _element(root, "text", (topology.get("host") or "主机") + " · 整机互联总览" + (" · 合成示例（非实测）" if synthetic else ""), x=pad, y=52,
              font_family="sans-serif", font_size=30, fill="#17354b", font_weight=700)
     for n, text in enumerate(("① CPU / PCIe / NPU 实际路径    ② NPU 逻辑互联    ③ 网卡 / NVMe 的完整 PCIe 路径",
                               "不同分区中相同 CPU / BDF 指同一设备；分区是阅读视图，设备数量不能相加。外部对端、机箱/刀片位置未采集则保持未知。")):
@@ -100,7 +102,7 @@ def compose(out, topology, io_info, *, fabric_path="topology-fabric.svg"):
                  font_family="sans-serif", font_size=20, fill="#68562e"); y += 70
     height = y+pad
     root.set("height", str(round(height, 2))); root.set("viewBox", f"0 0 {width} {height}"); background.set("height", str(height))
-    metadata = dict(schema_version="1.0", scope="multiple views of the same machine; no invented physical links",
+    metadata = dict(schema_version="1.0", scope="同一机器的多个视图；不补造物理连线",
                     width=width, height=height, panels=panels, warnings=warnings,
                     io_status=io_info.get("status"), source_nic_bdfs=io_info.get("source_nic_bdfs", []),
                     source_nvme_bdfs=io_info.get("source_nvme_bdfs", []))

@@ -150,3 +150,9 @@ python3 scripts/dma.py report --run runs/dma-full \
 物理机箱、刀片、slot、外部交换机/网线、UB 端口 map 需要额外的 BMC/FRU、厂家文档或明确采集。用户提供架构图可借鉴分层、图例和信息布局，不能把那台机器的连接关系套到被测机上。公开规格图与实机路径图分别标注来源。
 
 旧归档可提供同机的补充逻辑拓扑 JSON：`python3 scripts/dma.py report --run RUN --fabric-capture CAPTURE.json`。输入包含 `schema_version` 为 `1.0`、与归档一致的 `host`、`command` 为 `["npu-smi","info","-t","topo"]`、带时区的 ISO `collected_at`、整数 `exit_code: 0` 和完整 `stdout`；可加 `stdout_sha256` 与 `capture_scope` 说明读取区间。文件最大 8 MiB，stdout 最大 1 MiB。先在目标机执行原命令并保留真实输出，不能编造采集时间或成功状态。输入另存 `fabric-source.json`，保留原 topology/receipt；来源、采集时刻与哈希进入图的证据索引。
+
+## 中文图表与字体
+
+所有面向读者的图标题、图例、坐标轴、注释、悬浮说明、状态和结论默认中文，包含拓扑主图、完整树、后备图、UB 矩阵、网卡/存储分区、公开示意及 PNG 导出。专有名词、设备型号、接口标识、BDF、命令、单位和原始证据保留原文。英文数据字段只用于机器接口，展示标签另写中文。
+
+绘图工具使用可显示中文的字体，例如 Noto Sans CJK SC、思源黑体、苹方或微软雅黑。先检查生成的中文 PNG/SVG，确认没有方框、缺字、标签重叠或截断。公开结果图的重绘脚本可用 `--font` 指定已有字体文件；没有中文字体时应说明缺项，不静默生成缺字图片。

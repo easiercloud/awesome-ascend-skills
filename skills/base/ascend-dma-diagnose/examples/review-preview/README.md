@@ -16,9 +16,11 @@
 
 ```bash
 python3 render_results.py
+# 如系统没有中文字体，指定已有的字体文件：
+# python3 render_results.py --font /path/to/chinese-font.ttf
 ```
 
-matplotlib 仅用于这张预览图的生成，不是 DMA 控制器的依赖。图由公开的舍入 CSV 生成；它不读取真实机器文件。
+图标题、图例和说明使用中文，专有名词保留原文。需要可用的中文字体；可用 `--font` 显式指定。matplotlib 仅用于这张预览图的生成，不是 DMA 控制器的依赖。图由公开的舍入 CSV 生成；它不读取真实机器文件。
 
 ## 白皮书公开规格图
 

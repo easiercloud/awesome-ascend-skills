@@ -64,11 +64,11 @@ class GraphvizDrawingTests(unittest.TestCase):
         self.assertEqual(len(graph["npu_bdfs"]), 3)
         self.assertEqual(len(graph["nic_bdfs"]), 1)
         self.assertEqual(len(graph["nvme_bdfs"]), 1)
-        self.assertIn("NPU rank 4", source)
-        self.assertIn("NPU rank 9", source)
-        self.assertIn("current Gen4 ×8", source)
-        self.assertIn("max Gen5 ×16", source)
-        self.assertIn("SYNTHETIC FIXTURE", source)
+        self.assertIn("NPU 逻辑编号 4", source)
+        self.assertIn("NPU 逻辑编号 9", source)
+        self.assertIn("当前 Gen4 ×8", source)
+        self.assertIn("最大 Gen5 ×16", source)
+        self.assertIn("合成示例（非实测）", source)
 
     def test_grouped_other_membership_is_explicit_and_exhaustive(self):
         topology = fixture()
@@ -84,7 +84,7 @@ class GraphvizDrawingTests(unittest.TestCase):
                          ["f000:20:01.0", "f000:58:00.0", "f000:59:07.0", "f000:71:00.0"])
         sidebar_ids = {row["id"] for row in graph["inventory_groups"]}
         self.assertFalse(any(e["target"] in sidebar_ids or e["source"] in sidebar_ids for e in graph["contexts"]))
-        self.assertTrue(all("not a device" in graph["nodes"][key]["label"] for key in sidebar_ids))
+        self.assertTrue(all("非设备节点" in graph["nodes"][key]["label"] for key in sidebar_ids))
 
     def test_detailed_mode_retains_individual_nic_nvme_functions(self):
         topology = fixture()
@@ -132,7 +132,7 @@ class GraphvizDrawingTests(unittest.TestCase):
                                        confidence="unknown", unit_candidates=[7, 12], evidence_refs=["invented-read"])]
         source, graph = drawing.build_dot(topology)
         self.assertFalse([n for n in graph["nodes"].values() if n["kind"] == "io"])
-        self.assertIn("IOM unknown", source)
+        self.assertIn("IOM 未知", source)
 
     def test_one_endpoint_mapping_does_not_assign_the_entire_root_bus(self):
         topology = fixture()
@@ -143,7 +143,7 @@ class GraphvizDrawingTests(unittest.TestCase):
         self.assertEqual(len(units), 1)
         outgoing = [e for e in graph["contexts"] if e["source"] == units[0]["id"]]
         self.assertEqual([e["target"] for e in outgoing], [node_id("f000:ad:00.0")])
-        self.assertEqual(outgoing[0]["label"], "I/O attribution only")
+        self.assertEqual(outgoing[0]["label"], "仅表 I/O 逻辑归属")
 
     def test_peer_links_need_endpoint_evidence_and_direction_is_not_assumed(self):
         topology = fixture()
@@ -165,8 +165,8 @@ class GraphvizDrawingTests(unittest.TestCase):
         topology["devices"]["f000:13:00.0"]["parent_bdf"] = "f000:ff:00.0"
         topology["devices"]["f000:58:00.0"]["parent_bdf"] = "f000:59:02.0"
         _, graph = drawing.build_dot(topology)
-        self.assertTrue(any("missing" in s for s in graph["warnings"]))
-        self.assertTrue(any("cyclic" in s for s in graph["warnings"]))
+        self.assertTrue(any("缺失" in s for s in graph["warnings"]))
+        self.assertTrue(any("循环" in s for s in graph["warnings"]))
         self.assertFalse(any(b == "f000:13:00.0" for a, b in graph["exact_parent_edges"]))
         self.assertIn(("f000:59:02.0", "f000:58:00.0"), graph["exact_parent_edges"])
 
@@ -218,6 +218,7 @@ class GraphvizDrawingTests(unittest.TestCase):
             self.assertGreater(float(svg.get("width")), 0)
             self.assertGreater(float(svg.get("height")), 0)
             self.assertEqual(svg.get("data-origin"), "synthetic")
+            self.assertEqual(svg.get("data-fixture-kind"), "SYNTHETIC_FIXTURE")
             cpu_boxes = [b for k, b in result["boxes"].items() if k.startswith("cpu-")]
             self.assertEqual(len(cpu_boxes), 2)
             for bdf in result["npu_bdfs"]:

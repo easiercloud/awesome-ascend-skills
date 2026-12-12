@@ -18,8 +18,8 @@ STATUS = {"complete": "完成且验证", "synthetic": "合成示例", "synthetic
 PROVENANCE = {"official": "官方资料", "measured": "采集 / 实测", "derived": "计算所得",
               "inferred": "推断", "unknown": "未知", "synthetic_fixture": "合成示例"}
 DEVICE_LABELS = {"host_id": "主机记录", "machine_ip": "机器 IP", "hostname": "主机名", "rank": "Rank",
-                 "physical_id": "物理 ID", "chip_id": "Chip ID", "bdf": "PCI BDF", "mapping_verified": "Rank 映射已验证",
-                 "mapping_source": "映射来源", "cpu_socket": "CPU Socket", "numa_node": "NUMA", "root_bus": "PCI 根总线",
+                 "physical_id": "物理 ID", "chip_id": "芯片 ID", "bdf": "PCI BDF", "mapping_verified": "Rank 映射已验证",
+                 "mapping_source": "映射来源", "cpu_socket": "CPU 插槽", "numa_node": "NUMA", "root_bus": "PCI 根总线",
                  "root_port_bdf": "CPU 根端口", "parent_bdf": "直接上游", "ancestry_bdfs": "完整 PCI 父链",
                  "io_unit": "IOM / IIO", "io_unit_candidates": "I/O 候选（未确认）", "io_mapping_confidence": "I/O 归属可信度",
                  "io_mapping_source": "I/O 归属来源", "evidence_refs": "证据"}
@@ -78,7 +78,7 @@ def _cpu(value):
 def _cell_tooltip(detail):
     if not isinstance(detail, dict):
         return "未测；没有该 rank 的结果记录"
-    parts = [f"case: {_text(detail.get('case_id'))}", f"状态: {STATUS.get(detail.get('status'), _text(detail.get('status')))}",
+    parts = [f"用例：{_text(detail.get('case_id'))}", f"状态: {STATUS.get(detail.get('status'), _text(detail.get('status')))}",
              f"来源: {_text(detail.get('measurement_kind'))}", f"方向: {_text(detail.get('direction'))}",
              f"一次 repeat 字节数: {_bytes(detail.get('bytes_per_repeat'))}",
              f"累计实测字节数: {_bytes(detail.get('measured_bytes'))}", f"字节来源: {_text(detail.get('bytes_source'))}"]
@@ -101,9 +101,9 @@ def wide_table_html(tables):
     if not rows:
         return '<div class="rv-empty">尚无带宽结果。失败、未测和不支持的项目不会补成 0。</div>'
     labels = {"machine_ip": "机器 IP", "hostname": "主机名", "mode": "执行方式", "direction": "搬运方向",
-              "total_GBs": "共同窗口总 GB/s", "memory": "内存类型", "buffer_MiB": "Buffer MiB", "iters": "迭代",
-              "warmup": "预热", "repeats": "Repeats", "selected_cards": "所选 Rank", "CPU_performance": "CPU 策略",
-              "CPU_performance_evidence": "CPU 策略证据", "source_cases": "来源 Case"}
+              "total_GBs": "共同窗口总 GB/s", "memory": "内存类型", "buffer_MiB": "缓冲区 MiB", "iters": "迭代",
+              "warmup": "预热", "repeats": "重复次数", "selected_cards": "所选 Rank", "CPU_performance": "CPU 策略",
+              "CPU_performance_evidence": "CPU 策略证据", "source_cases": "来源用例"}
     fields = tables.get("fields") or (["machine_ip", "hostname", "mode", "direction", "total_GBs"] +
                                       [f"card{rank}_GBs" for rank in ranks] + ["memory"])
     rank_fields = {f"card{rank}_GBs": rank for rank in ranks}
@@ -127,7 +127,7 @@ def wide_table_html(tables):
             cells.append(f'<td{tip}>{rendered}</td>')
         body.append(f'<tr{attributes}>' + ''.join(cells) + '</tr>')
     notes = ''.join(f'<li>{_h(note)}</li>' for note in tables.get("notes", []))
-    return ('<div class="rv-toolbar"><span>单位：十进制 GB/s</span><span>悬停 card 单元格可查看 case、状态与字节来源</span>'
+    return ('<div class="rv-toolbar"><span>单位：十进制 GB/s</span><span>悬停卡带宽单元格可查看用例、状态与字节来源</span>'
             '<span>— 表示未知、未测或不适用</span></div><div class="rv-scroll" tabindex="0" aria-label="带宽表，可横向滚动">'
             '<table class="rv-table rv-bandwidth"><caption>每机每条件带宽总表</caption><thead><tr>' + headers + '</tr></thead><tbody>' +
             ''.join(body) + '</tbody></table></div><details class="rv-notes"><summary>统计口径与读表说明</summary><ul>' + notes + '</ul></details>')

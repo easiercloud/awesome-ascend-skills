@@ -436,7 +436,7 @@
           "status": "provided",
           "source": "华为《昇腾950 NPU架构白皮书》PDF第14页；https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=14",
           "source_date": "2026-12-12",
-          "scope": "单芯片Memory规格；不是PCIe DMA带宽",
+          "scope": "单芯片设备内存规格；不是PCIe DMA带宽",
           "method": "官方公开文件事实摘要；日期为本次查阅日，不代表发布日期",
           "direction": "该表未说明单向或读写合计；不自行拆分",
           "evidence_refs": []
@@ -444,7 +444,7 @@
         {
           "id": "die_architecture",
           "label": "芯片与 Die 结构",
-          "value": "2 AI Die + 2 IO Die + 4 memory modules; UMA",
+          "value": "2 个 AI Die + 2 个 IO Die + 4 个内存模块；UMA",
           "unit": null,
           "provenance": "official",
           "status": "provided",
@@ -464,7 +464,7 @@
           "status": "provided",
           "source": "华为《昇腾950 NPU架构白皮书》PDF第15页；https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=15",
           "source_date": "2026-12-12",
-          "scope": "单芯片L2公开容量；不代表Host CPU缓存",
+          "scope": "单芯片L2公开容量；不代表主机 CPU 缓存",
           "method": "官方公开文件事实摘要；日期为本次查阅日，不代表发布日期",
           "direction": null,
           "evidence_refs": []
@@ -486,13 +486,13 @@
         {
           "id": "auxiliary_cpu",
           "label": "片上辅助 CPU",
-          "value": "Linx816; 8C16T / 6C12T",
+          "value": "Linx816；8核16线程 / 6核12线程",
           "unit": null,
           "provenance": "official",
           "status": "provided",
           "source": "华为《昇腾950 NPU架构白皮书》PDF第14页；https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=14",
           "source_date": "2026-12-12",
-          "scope": "NPU内置AI CPU；不是Host CPU型号",
+          "scope": "NPU内置AI CPU；不是主机 CPU 型号",
           "method": "官方公开文件事实摘要；日期为本次查阅日，不代表发布日期",
           "direction": null,
           "evidence_refs": []
@@ -616,7 +616,7 @@
           "status": "provided",
           "source": "华为《昇腾950 NPU架构白皮书》PDF第13页；https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=13",
           "source_date": "2026-12-12",
-          "scope": "芯片支持协议；不是实测peer连线",
+          "scope": "芯片支持协议；不是实测互联连线",
           "method": "官方公开文件事实摘要；日期为本次查阅日，不代表发布日期",
           "direction": null,
           "evidence_refs": []
@@ -638,7 +638,7 @@
         {
           "id": "peer_ports",
           "label": "NPU 互联端口与通道",
-          "value": "18 × x4; shared port resources",
+          "value": "18 × x4；端口资源复用",
           "unit": null,
           "provenance": "official",
           "status": "provided",
@@ -660,7 +660,7 @@
           "source_date": "2026-12-12",
           "scope": "UB总规格；不能与PCIe吞吐相加；端口复用与光模块限制另核验",
           "method": "官方公开文件事实摘要；日期为本次查阅日，不代表发布日期",
-          "direction": "bidirectional aggregate",
+          "direction": "双向合计",
           "evidence_refs": []
         },
         {
@@ -694,7 +694,7 @@
         {
           "id": "network_interface",
           "label": "对外网络接口规格",
-          "value": "2 × 400 Gbit/s UBoE; shares 2 UB ports",
+          "value": "2 × 400 Gbit/s UBoE；复用2个 UB 端口",
           "unit": null,
           "provenance": "official",
           "status": "provided",
@@ -844,7 +844,7 @@
       "title": "补充资料",
       "fields": [
         {
-          "value": "PCIe 5.0 ×16; EP / RC; shares 4 UB ports",
+          "value": "PCIe 5.0 ×16；EP / RC；复用4个 UB 端口",
           "unit": null,
           "source": "华为《昇腾950 NPU架构白皮书》PDF第15页；https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf#page=15",
           "source_date": "2026-12-12",
@@ -864,7 +864,7 @@
           "source_date": "2026-12-12",
           "scope": "白皮书标称双向PCIe规格；不是编码后payload或H2D实测",
           "method": "官方公开文件事实摘要；日期为本次查阅日，不代表发布日期",
-          "direction": "bidirectional aggregate",
+          "direction": "双向合计",
           "label": "custom.npu_pcie_spec_rate",
           "evidence_refs": [],
           "id": "custom.npu_pcie_spec_rate",
@@ -903,7 +903,7 @@
   ],
   "warnings": [
     "本页仅是公开规格，不是服务器拓扑、物理连线或性能测量。",
-    "Supplied specifications are labelled references, not independently verified measurements.",
-    "Unknown fields have no sufficient collected evidence or supplied specification; unknown does not mean zero or unsupported."
+    "补充规格按资料引用标注，不作为独立核验的实测结果。",
+    "未知字段缺少充分的采集或资料依据；未知不代表零或不支持。"
   ]
 }

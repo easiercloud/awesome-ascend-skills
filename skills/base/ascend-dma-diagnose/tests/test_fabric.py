@@ -64,7 +64,7 @@ class FabricTests(unittest.TestCase):
         info=parsed(MATRIX.replace("UB","hccs"))
         self.assertEqual(info["logical_pairs"][0]["token"],"hccs")
         self.assertFalse(info["physical_connection_verified"])
-        self.assertIn("physical",info["limitations"][0])
+        self.assertIn("物理布线",info["limitations"][0])
 
     def test_asymmetric_pair_remains_visible_but_has_no_logical_edge(self):
         info=parsed(MATRIX.replace("NPU2    UB","NPU2   SYS"))
@@ -89,7 +89,7 @@ class FabricTests(unittest.TestCase):
         self.assertEqual(info["pairs"][0]["token"],"FUTURE_LINK")
         self.assertEqual(info["pairs"][0]["relation"],"unknown")
         self.assertFalse(info["pairs"][0]["drawable_logical"])
-        self.assertTrue(any("Unknown matrix token" in warning for warning in info["warnings"]))
+        self.assertTrue(any("未知矩阵标记" in warning for warning in info["warnings"]))
 
     def test_unverified_ambiguous_and_shared_bdf_mappings_are_not_associated(self):
         variants=[]
@@ -130,20 +130,34 @@ class FabricTests(unittest.TestCase):
 
     def test_matrix_svg_escapes_source_and_preserves_declared_interconnects(self):
         info=parsed(evidence_ref='<script>alert("fixture")</script>\x00')
-        top=dict(interconnects=[dict(source_port="invented-A",target_port="invented-B",status="unknown")])
+        top=dict(provenance=dict(data_origin="synthetic_fixture"),
+                 interconnects=[dict(source_port="invented-A",target_port="invented-B",status="unknown")])
         before=copy.deepcopy(top)
         svg,meta=fabric_svg(top,info)
         root=ET.fromstring(svg)
         self.assertNotIn("<script",svg)
         self.assertIn("&lt;script&gt;",svg)
         self.assertEqual(root.attrib["data-representation"],"logical-reachability")
+        self.assertEqual(root.attrib["data-fixture-kind"],"SYNTHETIC_FIXTURE")
+        visible=" ".join(root.itertext())
+        self.assertIn("合成示例（非实测）",visible)
+        self.assertIn("NPU 逻辑可达关系 · npu-smi 路径类别",visible)
+        self.assertIn("物理布线",visible)
+        self.assertIn("完整",visible)
+        self.assertIn("NPU7 → NPU2：UB；已观测；仅表示逻辑类别",visible)
+        self.assertIn("NPU7 → NPU7：X；自身；仅表示逻辑类别",visible)
+        self.assertNotIn("logical class only",visible)
+        self.assertNotIn("SYNTHETIC",visible)
         self.assertEqual(len(root.findall("{http://www.w3.org/2000/svg}g")),9)
         self.assertEqual(meta["physical_links_drawn"],0)
         self.assertEqual(meta["retained_interconnects"],top["interconnects"])
         meta["retained_interconnects"][0]["status"]="modified-copy"
         self.assertEqual(top,before)
         unknown,metadata=fabric_svg({},None)
-        ET.fromstring(unknown)
+        unknown_root=ET.fromstring(unknown)
+        self.assertIn("不可用", " ".join(unknown_root.itertext()))
+        self.assertIn("证据：未采集", " ".join(unknown_root.itertext()))
+        self.assertIsNone(unknown_root.get("data-fixture-kind"))
         self.assertEqual(metadata["status"],"unavailable")
 
     def read_capture(self,value):

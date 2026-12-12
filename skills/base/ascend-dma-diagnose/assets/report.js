@@ -30,13 +30,13 @@
   function describe() {
     if (current === 'machine') {
       const g = data.graphs.machine;
-      status.textContent = (g.status === 'complete' ? 'Graphviz' : '内置后备图 · Graphviz 不可用') + ' · NPU ' + g.npu_bdfs.length + ' / 祖先 ' + g.context_bdfs.length + ' · ' + g.exact_parent_edges.length + ' 条实际父边 · NIC ' + g.nic_bdfs.length + ' / NVMe ' + g.nvme_bdfs.length + ' · 完整来源 ' + g.source_pci_nodes + ' functions / ' + g.source_pci_edges + ' 父边';
+      status.textContent = (g.status === 'complete' ? 'Graphviz' : '内置后备图 · Graphviz 不可用') + ' · NPU ' + g.npu_bdfs.length + ' / 祖先 ' + g.context_bdfs.length + ' · ' + g.exact_parent_edges.length + ' 条实际父边 · NIC ' + g.nic_bdfs.length + ' / NVMe ' + g.nvme_bdfs.length + ' · 完整来源 ' + g.source_pci_nodes + ' 个 PCI 功能 / ' + g.source_pci_edges + ' 父边';
     } else if (current === 'focus') {
       const page = pages[rootIndex];
-      status.textContent = '关键端点 · RootBus ' + page.root_bus + ' · 本页 ' + page.members.length + '/' + page.source_members.length + ' 个本根 functions · ' + page.graph.rendered_edges + ' 条真实父子边 · 完整来源 ' + data.focus.source_pci_nodes + ' functions / ' + data.focus.source_pci_edges + ' 条父子边';
+      status.textContent = '关键端点 · 根总线 ' + page.root_bus + ' · 本页 ' + page.members.length + '/' + page.source_members.length + ' 个本根 个 PCI 功能 · ' + page.graph.rendered_edges + ' 条真实父子边 · 完整来源 ' + data.focus.source_pci_nodes + ' 个 PCI 功能 / ' + data.focus.source_pci_edges + ' 条父子边';
     } else {
       const g = data.graphs[current];
-      status.textContent = (current === 'full' ? '完整树' : '精确概览') + ' · ' + g.visible_pci_nodes + '/' + g.pci_nodes + ' PCI functions 可见 · ' + g.rendered_edges + ' 条父子边' + (g.grouped_pci_nodes ? ' · 精确分组 ' + g.grouped_pci_nodes + ' 个 Host/Other 叶子函数，成员见下方' : '');
+      status.textContent = (current === 'full' ? '完整树' : '精确概览') + ' · ' + g.visible_pci_nodes + '/' + g.pci_nodes + ' PCI 个 PCI 功能可见 · ' + g.rendered_edges + ' 条父子边' + (g.grouped_pci_nodes ? ' · 精确分组 ' + g.grouped_pci_nodes + ' 个 Host/Other 叶子函数，成员见下方' : '');
     }
   }
   function setView(view) {
