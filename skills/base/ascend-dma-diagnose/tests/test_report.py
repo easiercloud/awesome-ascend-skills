@@ -506,3 +506,23 @@ def test_graphviz_failure_keeps_metadata_of_svg_actually_displayed(tmp_path, mon
     assert machine["omitted_bdfs"] == fallback["omitted_bdfs"]
     assert machine["status"] == "unavailable"
     assert "Graphviz 整机图尚未完成" in paths["report"].read_text()
+
+
+def test_resumed_sysfs_fragments_resolve_exact_records_without_repeated_file_previews(tmp_path):
+    resumed = tmp_path / "rechecks" / "invented-check" / "raw" / "sysfs-reads.json"
+    resumed.parent.mkdir(parents=True)
+    wanted = "unique selected device field"
+    resumed.write_text(json.dumps([
+        dict(id="padding", path="/fictional/padding", bytes_hex=(b"unrelated " * 3000).hex()),
+        dict(id="selected", path="/fictional/link", status="complete", bytes_hex=wanted.encode().hex(), sha256="fixture-only"),
+    ]))
+    top = topology()
+    reference = "rechecks/invented-check/raw/sysfs-reads.json#selected"
+    top["devices"]["0000:03:00.0"]["evidence_refs"] = [reference]
+    before = resumed.read_bytes()
+    rendered = report.Evidence(tmp_path, top, {}).html()
+    assert wanted in rendered
+    assert "/fictional/link" in rendered
+    assert "unrelated unrelated" not in rendered
+    assert len(rendered) < 10000
+    assert resumed.read_bytes() == before

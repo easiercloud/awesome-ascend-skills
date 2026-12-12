@@ -305,5 +305,28 @@ class SwitchAtlasTests(unittest.TestCase):
             self.assertIn("合成", visible)
 
 
+    def test_dot_layout_is_stable_across_python_hash_seeds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            source = base / "fictional.json"
+            import json
+            source.write_text(json.dumps(fixture()))
+            code = (
+                "import json,sys;from pathlib import Path;"
+                "from dmalib import switch_atlas;"
+                "switch_atlas.shutil.which=lambda name:None;"
+                "switch_atlas.render_switch_atlas(json.loads(Path(sys.argv[1]).read_text()),Path(sys.argv[2]))"
+            )
+            outputs = []
+            for seed in (17, 89):
+                destination = base / str(seed)
+                environment = dict(os.environ, PYTHONHASHSEED=str(seed), PYTHONDONTWRITEBYTECODE="1",
+                                   PYTHONPATH=str(Path(__file__).resolve().parents[1] / "scripts"))
+                subprocess.run([sys.executable, "-c", code, str(source), str(destination)],
+                               env=environment, capture_output=True, check=True, text=True)
+                outputs.append({p.name: p.read_text() for p in (destination / "switches").glob("*.dot")})
+            self.assertEqual(outputs[0], outputs[1])
+
+
 if __name__ == "__main__":
     unittest.main()

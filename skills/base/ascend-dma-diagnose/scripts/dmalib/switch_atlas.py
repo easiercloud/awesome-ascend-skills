@@ -253,7 +253,7 @@ def render_switch_atlas(topology, out: Path, *, dot_executable=None, timeout=45)
             node(dot, b, port(b), '#e6eefb', '#779bc8')
         for (a, b) in zip(ags, ags[1:] + [u]):
             dot.append(q(a) + ' -> ' + q(b) + ';')
-        switches = [b for b in members if dev[b].get('role') in ('switch_upstream', 'switch_downstream')]
+        switches = sorted(b for b in members if dev[b].get('role') in ('switch_upstream', 'switch_downstream'))
         dot.extend(['subgraph cluster_' + bid + ' {', f"""label={q(bid + ' · 逻辑交换分支 / 物理 ASIC 未验证')};color={q(x['color'])};penwidth=2;style="rounded";"""])
         for b in switches:
             node(dot, b, port(b), '#e4edf9', x['color'])

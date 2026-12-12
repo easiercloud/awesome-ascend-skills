@@ -212,13 +212,20 @@ class Evidence:
         self.out = out
         self.commands = _commands(topology, out)
         self.entries = {str(command["id"]): command for command in self.commands}
-        reads_path = out / "raw/sysfs-reads.json"
-        try:
-            reads = json.loads(reads_path.read_text(encoding="utf-8")) if (
-                reads_path.is_file() and out.resolve() in reads_path.resolve().parents) else []
-            read_index = {str(item["id"]): item for item in reads if isinstance(item, dict) and "id" in item}
-        except (OSError, ValueError, TypeError):
-            read_index = {}
+        read_indexes = {}
+
+        def read_index(filename):
+            if filename not in read_indexes:
+                safe = _safe_file(filename)
+                path = (out / safe).resolve() if safe else None
+                try:
+                    reads = json.loads(path.read_text(encoding="utf-8")) if (
+                        path is not None and path.is_file() and out.resolve() in path.parents) else []
+                    read_indexes[filename] = {str(item["id"]): item for item in reads
+                                              if isinstance(item, dict) and "id" in item}
+                except (OSError, ValueError, TypeError):
+                    read_indexes[filename] = {}
+            return read_indexes[filename]
         refs = []
         for device in topology.get("devices", {}).values():
             refs.extend(_list(device.get("evidence_refs")))
@@ -235,7 +242,8 @@ class Evidence:
         for ref in refs:
             if isinstance(ref, str) and ref not in self.entries:
                 filename, _, fragment = ref.partition("#")
-                record = read_index.get(fragment) if filename == "raw/sysfs-reads.json" else None
+                record = (read_index(filename).get(fragment)
+                          if fragment and PurePosixPath(filename).name == "sysfs-reads.json" else None)
                 self.entries[ref] = dict(id=ref, source_file=filename if _safe_file(filename) else None,
                                         source_fragment=fragment or None, read_record=record)
 
