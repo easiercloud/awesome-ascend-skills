@@ -9,6 +9,7 @@
 | `dma_bandwidth.html` / `.csv` / `.md` | 独立宽表：按机器和测试条件比较各 logical rank |
 | `device-map.csv` / `.md` | rank、physical ID、BDF、PCI 祖先链、CPU/NUMA 与 I/O 单元归属 |
 | `bandwidth-details.csv` / `.md` | 每卡状态、请求/验证字节量和原始 sample/receipt 路径 |
+| `switches/index.html`、`switch-overview.svg`、`summary.csv/.json` | Switch 图册：每支上行/下行与终端数量、NPU/NIC/NVMe 展开、缩放和逐分支切换；层级从上到下 |
 | `topology-interconnect.svg` / `.html` / `.json` | 整机互联总图、分区图册与来源索引；同设备多视图引用不累计数量 |
 | `topology-fabric.svg`、`fabric.json` | NPU 工具报告的 UB/HCCS/SYS 等逻辑关系矩阵，保留原始 token 与未知项 |
 | `io-*.svg` / `.dot`、`io-drawing.json` | 网卡、NVMe 按根总线分区绘图，包含完整 PCIe 祖先链、接口速率、驱动和型号 |
@@ -38,6 +39,10 @@
 宽表旁的状态与字节明细需一并交付。检查某个格子时，先用 `source_cases` / `case_id` 找到对应原始记录，再核对 `validated`、`measurement_kind`、复制协议、字节量、时间窗和版本。合成样例始终带 `synthetic_fixture`，不能用来证明机器性能或硬件因果。
 
 ## 拓扑怎样画、怎样核验
+
+先看 `switches/index.html`。图册按实际 Upstream Port 建立逻辑交换分支，每支列出下行端口数和所有后代 NPU、NIC functions、NVMe、管理/占位终端；“带几个下行端口”和“带几张 NPU”分别计数，不预设某种一带多形态。总览、CPU 分区和单支展开均由采集数据生成，NIC/NVMe 默认显示。无 Switch 或角色不明时如实显示已知路径，不补造分支。图册提供 SVG/DOT、计数表、精确成员、父边和来源哈希；报告内有总览及独立入口。
+
+所有视图统一从上到下：CPU → RootBus / Root Port → Switch 上行 → 下行端口 → NPU、网卡、NVMe 或其他终端。相同层级可以横向并排。网卡按 PCI 设备地址列出实际 function 与接口速率，不能把多个 function 说成多张卡或多条物理链路。DSN 相等只保留候选关系，不据此合并或计算物理 ASIC 数。外部 UB、网络线缆仍使用独立证据，不借 PCIe 扇出补画。
 
 正式整机图使用专门布局工具 **Graphviz `dot`**。CPU 在第一层；I/O 单元（有可信映射时）、RootBus、Root Port 和 switch 端口按真实祖先链向下；NPU 在下方。主图把 NIC/NVMe 按 CPU/RootBus 列为精确 BDF 清单，清单框不表示物理设备或连线；`topology-machine-detail.svg` 则展开它们的真实祖先链。桥层数由采集决定，不能为了凑齐三行而跳过上游端口。其他 PCI functions 可以在整机概览按根分组，但分组必须列出精确成员，完整树仍保留全部节点。
 

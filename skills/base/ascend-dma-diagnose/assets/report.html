@@ -16,6 +16,7 @@
 <main>
 <section id="overview"><div class="section-heading"><div><div class="eyebrow">01 / 观测事实</div><h2>先看可证实的事实</h2></div><span class="quiet">事实、推断与未知分别标注</span></div>{{OVERVIEW}}</section>
 <section id="topology"><div class="section-heading"><div><div class="eyebrow">02 / 拓扑关系</div><h2>从 CPU 归属到每个 PCI 功能</h2></div><div class="export-controls"><button type="button" id="export-svg">导出当前 SVG</button><button type="button" id="export-png">导出当前 PNG</button><a href="topology-machine.dot" download>DOT 源图</a></div></div>
+{{SWITCH_ATLAS}}
 <div class="callout">同根总线 ≠ 共用一根 PCIe 链路。橙色仅表示多个 NPU 的可见共同上游路径；其是否限速需要匹配的实验对照。DSN 不用于合并物理 ASIC。</div>
 <details class="details-box"><summary>CPU / NUMA / I/O 单元完整归属</summary>{{CPU_CONTEXT}}</details>
 <div class="toolbar"><div class="segmented" role="group" aria-label="拓扑视图"><button type="button" data-view="machine" aria-pressed="true">整机 I/O</button><button type="button" data-view="focus" aria-pressed="false">端点细页</button><button type="button" data-view="overview" aria-pressed="false">精确概览</button><button type="button" data-view="full" aria-pressed="false">完整树</button></div><label class="search"><span>查找全部 BDF / NPU</span><input id="topology-search" placeholder="0000:03:00.0 或 NPU 0" autocomplete="off"></label><button type="button" id="search-button">查找</button><div class="zoom-controls"><button type="button" id="zoom-out" aria-label="缩小">−</button><button type="button" id="zoom-fit">适应宽度</button><button type="button" id="zoom-in" aria-label="放大">+</button></div></div>

@@ -19,3 +19,7 @@
 .graph-stage{background:#fff}.profile-provenance{font-size:10px;color:var(--muted)}
 .rv-profile-grid{align-items:start}.rv-value-detail{font-weight:400;font-size:11px;margin-top:6px}.rv-value-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}.graph-stage[data-graph=machine]{margin-inline:auto}
 .interconnect-heading{margin:28px 0 12px;padding-top:18px;border-top:1px solid var(--line)}.fabric-view{overflow:auto;margin:14px 0 24px}.fabric-view>svg{max-width:100%;height:auto}
+/* Switch overview stays visible; the linked atlas expands every observed branch. */
+.switch-atlas-heading{margin:12px 0}.switch-atlas-heading p{font-size:12px}
+.switch-atlas-preview{max-height:920px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;margin:16px 0 28px;padding:12px}
+.switch-atlas-preview>svg{display:block;width:100%;height:auto;min-width:800px}

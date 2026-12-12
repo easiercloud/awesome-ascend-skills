@@ -68,7 +68,7 @@
     if (!target) return;
     let p = target;
     while (p) { if (p.tagName === 'DETAILS') p.open = true; p = p.parentElement; }
-    target.scrollIntoView({behavior:'smooth', block:'center'});
+    target.scrollIntoView({behavior:'smooth', block:target.tagName === 'SECTION' ? 'start' : 'center'});
   }
   function locate(found) {
     const pageIndex = pages.findIndex(page => page.members.includes(found.bdf));

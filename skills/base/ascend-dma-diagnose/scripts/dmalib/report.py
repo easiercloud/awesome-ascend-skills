@@ -15,7 +15,7 @@ import re
 import shlex
 from urllib.parse import quote
 
-from . import layout, bandwidth_tables, topology_drawing, hardware_profile, report_views, fabric, io_drawing, interconnect_view
+from . import layout, bandwidth_tables, topology_drawing, hardware_profile, report_views, fabric, io_drawing, interconnect_view, switch_atlas
 
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
@@ -831,6 +831,11 @@ def render(out, topology, results, analysis, *, fleet=None):
     (out / "topology-overview.svg").write_text(overview_svg, encoding="utf-8")
     (out / "topology-machine.svg").write_text(machine_svg, encoding="utf-8")
     io_views = io_drawing.draw_io(topology, out)
+    switches = switch_atlas.render_switch_atlas(topology, out)
+    switch_svg_path = out / "switches" / "switch-overview.svg"
+    switch_preview = (_inline_svg(switch_svg_path.read_text(encoding="utf-8"), "switch-overview")
+                      if switch_svg_path.is_file() else
+                      '<p class="quiet">Switch 图尚未生成；请打开图册查看缺项与 Graphviz 状态。</p>')
     fabric_info = topology.get("fabric") or {}
     fabric_source = out / "fabric-source.json"
     if fabric_source.is_file():
@@ -853,6 +858,8 @@ def render(out, topology, results, analysis, *, fleet=None):
                      "- [I/O 分区证据](io-drawing.json)：每个 NIC/NVMe function、接口速率、型号、完整祖先、直接父边及来源哈希。\n"
                      "- [NPU 逻辑关系](fabric.json)：`npu-smi info -t topo` 的原始 token、对称性与已核验 ID 映射；不能据此确定 UB 端口、物理全连接或容量上限。\n"
                      "- [组合图索引](topology-interconnect.json)：每幅子图的文件、SHA256、尺寸与显示位置。\n\n"
+                     "- [Switch 扇出图册](switches/index.html)：从 CPU 向下展开上行、下行端口及 NPU/NIC/NVMe；"
+                     "[分支清单](switches/summary.json) 保留计数和来源，逻辑交换分支不等同物理 ASIC 数。\n\n"
                      + ("本轮另提供了 [同机补充采集](fabric-source.json)，包含采集命令、时间、stdout、退出码与 stdout SHA256；原始 topology 和测量 receipt 保持原样。\n" if fabric_source.is_file() else "逻辑矩阵的原始输出在采集 journal 对应命令 stdout 中；没有采集到时保留未知。\n"))
     (out / "io-drawing.json").write_text(_json(io_views), encoding="utf-8")
     command_lines = ["# Commands and reproduction", "", "The following argv were recorded by collection; this report did not execute them.", "",
@@ -919,6 +926,14 @@ def render(out, topology, results, analysis, *, fleet=None):
                  COLLECTED=_h(topology.get("collected_at")), CSS=(assets / "report.css").read_text(encoding="utf-8") + report_views._CSS,
                  JS=(assets / "report.js").read_text(encoding="utf-8"), OVERVIEW=overview + _knowledge_legend(synthetic), CPU_CONTEXT=_cpu_context(topology),
                  HARDWARE_PROFILE=report_views.profile_html(profile),
+                 SWITCH_ATLAS='<div class="switch-atlas-heading"><h3>Switch、网卡与存储：从上到下看连接与扇出</h3>'
+                              '<p><a href="switches/index.html">打开可缩放 Switch 图册与逐分支展开 ↗</a> · '
+                              '<a href="switches/switch-overview.svg" download>总览 SVG</a> · '
+                              '<a href="switches/summary.csv" download>分支计数 CSV</a></p></div>'
+                              '<p class="quiet">CPU → 根总线/根端口 → Switch 上行 → 下行端口 → NPU、网卡、NVMe。'
+                              '图中直接列出每支上/下行与设备数量；同层并排，层级向下。NIC 多 function 不等于多张物理卡，'
+                              '物理 ASIC 数和外部布线只在有独立证据时确认。</p>'
+                              '<div class="switch-atlas-preview" id="switch-atlas-preview">' + switch_preview + '</div>',
                  INTERCONNECT_VIEWS='<h3>UB / HCCS / 主机访问路径</h3><div class="fabric-view">' + _inline_svg(fabric_svg, "fabric") + '</div><h3>网卡与存储如何接入 PCIe</h3><p class="quiet">按 CPU / 根总线展开每个分区。端口网络速率、PCIe 速率、存储型号分别标注；外部对端与机箱槽位需补充证据。</p>' + interconnect_view.panels_html(out, io_views),
                  INTERCONNECT_TEMPLATE=_inline_svg(whole_svg, "interconnect"),
                  DETAILED_DRAWING='<a href="topology-machine-detail.svg">NIC/NVMe 逐设备展开图 ↗</a>' if detailed_drawing and detailed_drawing.get("status") == "complete" else '',
@@ -945,7 +960,7 @@ def render(out, topology, results, analysis, *, fleet=None):
                                   "results": sha256(_json(results).encode()).hexdigest(), "analysis": sha256(_json(analysis).encode()).hexdigest()},
                     rendering="Graphviz machine view with explicit fallback; all assets inline; no external network dependencies",
                     drawing=drawing, detailed_drawing=detailed_drawing, io_drawing=io_views, fabric=fabric_meta,
-                    interconnect=interconnect, hardware_profile="hardware-profile.json", bandwidth_primary="dma_bandwidth.csv",
+                    interconnect=interconnect, switch_atlas=switches, hardware_profile="hardware-profile.json", bandwidth_primary="dma_bandwidth.csv",
                     distinctions=dict(measured="PCI parents, port-reported links, copy-loop measurements and recorded hardware inventory",
                                       observed="Alias for measured structured observations; public replay scope is disclosed separately",
                                       derived="Gen1–5 encoded bandwidth ceiling; graph descendant membership",
@@ -954,6 +969,7 @@ def render(out, topology, results, analysis, *, fleet=None):
     (out / "report-metadata.json").write_text(_json(metadata) + "\n", encoding="utf-8")
     return {"report": out / "report.html", "topology": out / "topology.svg", "topology_overview": out / "topology-overview.svg",
             "topology_machine": out / "topology-machine.svg",
+            "switch_atlas": out / "switches" / "index.html",
             "topology_interconnect": out / "topology-interconnect.svg", "topology_fabric": out / "topology-fabric.svg",
             "dma_bandwidth_csv": out / "dma_bandwidth.csv", "dma_bandwidth_html": out / "dma_bandwidth.html",
             "device_map": out / "device-map.csv", "hardware_profile": out / "hardware-profile.json",
