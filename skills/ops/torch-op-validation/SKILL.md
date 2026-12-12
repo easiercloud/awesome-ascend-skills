@@ -13,6 +13,8 @@ description: 按昇腾算子精度标准 2.1 验证 PyTorch 和 TorchNPU 算子�
 
 ## 快速开始
 
+只有模型代码和原始 profiling 时，从[项目调用发现与固定执行组件](references/project-workflow.md)进入：生成可追溯清单，由 Agent 完成缺失调用绑定，再冻结执行。该入口同时给出无上下文验证方法和组件支持范围。
+
 1. 填写算子、环境和验收依据。单个 API 提供调用参数即可，批量任务可使用现有算子清单。[任务示例](assets/task-example.json)
 2. 默认按《昇腾算子精度标准 2.1》确定类别、L0/L1/L2 等级、用例分布、压测次数与平台覆盖，保存所采用原文的版本和哈希。用 profile 形状构造的输入记为 `model_shape`，采集到的实际张量记为 `model_dump`。[精度与用例](references/precision.md)
 3. 在获准且空闲的设备上测试。先用 ATK 小样核对节点角色和报告。运行失败时保留单例配置、输入和原始日志，复跑后核对失败现象。[ATK 执行与复现](references/atk.md)

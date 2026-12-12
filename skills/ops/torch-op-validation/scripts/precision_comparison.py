@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate and display supplied per-leaf 2.1 results without judging accuracy."""
+"""Validate supplied per-leaf 2.1 records and reject contradictory initial PASS claims."""
 
 from decimal import Decimal
 import html
@@ -189,6 +189,17 @@ def validate_rows(value):
             _string(explanation, f"{label}.standard21.issue_fields.{field}")
         validate_small_value_scope(row.get("context"),
                                    [standard.get(field) for field in SMALL_VALUE_RESULTS], label)
+        if standard.get("numerical_status") == "PASS":
+            limits = {"L0": (10, 2, 2), "L1": (5, 1.5, 1.5), "L2": (2, 1.2, 1.2)}
+            for field, limit in zip(("mare_ratio", "mere_ratio", "rmse_ratio"),
+                                    limits.get(standard.get("level"), (None, None, None))):
+                actual = standard.get(field)
+                if actual is not None and limit is not None and actual > limit:
+                    raise ValueError(f"{label}: numerical PASS contradicts {field}={actual} > {limit}")
+            if standard.get("small_value_ratio") is not None and standard["small_value_ratio"] > 2:
+                raise ValueError(f"{label}: numerical PASS contradicts small_value_ratio > 2")
+            if standard.get("nonfinite_status") in {"FAIL", "BLOCKED"}:
+                raise ValueError(f"{label}: numerical PASS contradicts nonfinite_status")
 
         diagnostics = row.get("diagnostics")
         _object(diagnostics, label + ".diagnostics")
