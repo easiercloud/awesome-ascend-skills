@@ -2,6 +2,8 @@
 
 安装命令从你选择的工作目录执行；后面的测试命令从已安装或源码中的 skill 目录执行。例子中的路径、设备和容器名须替换为本机实际值，不包含真实机器地址或认证信息。
 
+从安装走到报告的完整操作见 [本地 Agent 经 SSH / 服务器内 Agent](agent-workflows.md)。两条路径共用宿主机 CLI，文档列出完整目录传输、同一环境自检与快测、完整矩阵及结果取回。
+
 ## 首次使用先确认执行位置
 
 - **Agent 对话路径：**安装 Skill 让 Agent 获得诊断方法；实际采集与测试仍需已授权的目标 Linux 宿主机、可用连接和执行环境。Agent 在本地电脑也可以工作，但不能在本地电脑误跑目标机的 CLI。首次连接、账号权限或运行库不齐时按 [preflight.md](preflight.md) 准备，不要求在聊天中发送口令。
@@ -21,11 +23,12 @@ git clone --single-branch --branch feature/ascend-dma-diagnose \
   https://github.com/easiercloud/awesome-ascend-skills.git awesome-ascend-skills-dma
 cd awesome-ascend-skills-dma
 codex_skills_dir="${CODEX_HOME:-$HOME/.codex}/skills"
+test ! -e "$codex_skills_dir/ascend-dma-diagnose" && test ! -L "$codex_skills_dir/ascend-dma-diagnose" || { echo '已有同名 Skill，请先保留并比对版本'; exit 1; }
 mkdir -p "$codex_skills_dir"
 cp -R skills/base/ascend-dma-diagnose "$codex_skills_dir/"
 ```
 
-也可以从已经检出的仓库根目录，只运行上面最后三行。随后从安装目录查看 CLI；在 Codex 请求中可显式引用 `$ascend-dma-diagnose` 或提供 `SKILL.md` 的路径：
+也可以从已经检出的仓库根目录，运行上面的安装路径、保护检查和复制步骤。随后从安装目录查看 CLI；在 Codex 请求中可显式引用 `$ascend-dma-diagnose` 或提供 `SKILL.md` 的路径：
 
 ```bash
 cd "${CODEX_HOME:-$HOME/.codex}/skills/ascend-dma-diagnose"
@@ -35,6 +38,7 @@ python3 scripts/dma.py --help
 如果希望只供一个项目使用，从仓库根目录复制到该项目：
 
 ```bash
+test ! -e /path/to/project/.agents/skills/ascend-dma-diagnose && test ! -L /path/to/project/.agents/skills/ascend-dma-diagnose || { echo '已有同名 Skill，请先保留并比对版本'; exit 1; }
 mkdir -p /path/to/project/.agents/skills
 cp -R skills/base/ascend-dma-diagnose /path/to/project/.agents/skills/
 ```

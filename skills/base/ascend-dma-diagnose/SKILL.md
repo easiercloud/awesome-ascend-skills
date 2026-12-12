@@ -21,6 +21,8 @@ description: "当用户要测昇腾主机↔NPU 的单卡或并发搬运带宽�
 
 ## 快速开始
 
+两种 Agent 方式都支持：**本地 Agent 经 SSH 操作服务器**，或**服务器内的 Agent 直接检测**。完整的安装位置、远端传输、自检、启动和取回步骤见 [Agent 两条操作路径](references/agent-workflows.md)。控制器始终在目标 Linux 宿主机运行，运行库可选宿主机环境或已有容器；本地安装 Skill 不等于远端脚本已经就绪。
+
 先确认 Agent 能通过已授权的连接访问目标 Linux 宿主机，或操作者已在目标宿主机终端。控制器需要 Python 3.9+；torch 后端需要已有配套 torch/torch_npu/CANN，ACL 后端需要已有 CANN Runtime。运行库可位于已有容器，控制器、拓扑和占用检查仍在 host。首次配置、权限不足或缺少依赖时，先按 [前置条件与故障恢复](references/preflight.md) 列出缺项并准备环境；不要把安装了 Skill 当成已安装运行库。
 
 在目标宿主机的 skill 目录中，先检查准备运行的同一环境，再测量：
@@ -80,10 +82,26 @@ CSV 列名、JSON 字段、状态码与原始命令输出保持接口约定，�
 2. `topology-machine.svg` 用专门画图工具 **Graphviz dot** 绘制：CPU 在第一层，I/O / RootBus / 端口居中，NPU 在下层，层数服从实测桥链。主图按 CPU/根总线标出 NIC/NVMe 精确 BDF 清单，另附它们逐设备展开图。`topology-interconnect.svg/.html` 把 NPU 链、UB/HCCS 逻辑矩阵、网卡和存储完整路径分区组合，可整图导出 PNG；接口名/网络速率、PCIe current/max、NVMe 型号分别标注。交付可编辑 DOT、完整 `topology.svg`、概览图及 `topology-evidence.md`；完整树不丢节点，分组公开精确成员，命令可追到 stdout/stderr 与哈希。缺少 Graphviz 时保留 DOT、标明后备图；在有 Graphviz 的报告机重渲染后再交付正式整机图。
 3. 离线 `report.html`：怀疑 → 区分性实验 → 证据 → 决策 → 限制；结论分 measured/derived/inferred/unknown。仓内 replay 只提供独立构造的合成样例，必须标记 synthetic_fixture 和非实测；合成数据不进入真实硬件因果确认。
 
+输出目录可按下面顺序阅读：
+
+```text
+RUN/
+├── dma_bandwidth.html / .csv   # 先看：每行条件、每列卡带宽
+├── device-map.csv             # 查卡号对应的 BDF / CPU / NUMA / IOM
+├── topology-interconnect.html # 再看：CPU、NPU、UB、网卡与存储连接
+├── report.html                # 诊断链：实验、证据、判断和限制
+├── topology-evidence.md       # 图中事实的命令与来源
+├── commands.md / reproduce.sh # 命令与硬件复现入口
+├── raw/、receipts/            # 核对原始样本与执行回执
+└── bundle.zip                 # 完整归档，便于取回和转交
+```
+
+追某个带宽格时，先用 `source_cases` 找用例，再看原始样本和回执。只阅读结果时打开 HTML；`reproduce.sh` 会启动硬件测试，不要当作查看报告的入口。
+
 报告的表头、分组、画图、规格来源和导出用法见 [reporting.md](references/reporting.md)。报告保留算力各精度、HBM、CPU/DDR/NUMA、架构/缓存/调度、互联/组网/RAS、单卡与整机口径及来源日期。采集不到的规格显示未知；需要补充时使用带来源的 `--hardware-profile`，不能把产品示意图当实测连接。
 
 交付前检查图中节点/父子边与采集数据一致、CSV 与原始 sample 可重算、复现记录不含口令或真实认证信息。源码候选命中、硬件配置未读到、PMU 不支持等限制保留在最终报告。
 
 ## 公开发布边界
 
-真实采集、运行报告和拓扑保留在用户私有输出中。隐藏 IP、序列号或改名 BDF 仍会保留连接关系，不能据此将数据放入公开 PR。默认公开示例使用从零构造的虚构数据；不包含真实设备规模、连接、rank→IOM/IIO 归属、性能数值、截图或私有命令输出。公开 PR 默认使用通用说明和合成验证；材料所有者明确授权后，可附带来源的公开资料示意或不含连接关系的聚合实测预览，分别标注来源与限制。发布检查见 [publication.md](references/publication.md)。
+真实采集、运行报告和拓扑保留在用户私有输出中。隐藏 IP、序列号或改名 BDF 仍会保留连接关系，不能据此将拓扑放入公开 PR。默认公开示例使用从零构造的虚构数据；材料所有者明确授权后，可公开移除机器身份、连接与 I/O 归属的实测带宽表，或附来源的公开资料示意。带宽表保留测试条件、每卡 GB/s 与统计口径，标明脱敏范围及限制，不改称合成数据。未授权的真实数据仍不公开。发布检查见 [publication.md](references/publication.md)。

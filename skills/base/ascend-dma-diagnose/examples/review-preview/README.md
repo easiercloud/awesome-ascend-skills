@@ -1,33 +1,30 @@
 # PR 效果预览
 
-这里放两类经发布范围确认的示例，分别说明来源，便于检视功能和输出效果。
+仓库只保留带宽 CSV、两张预览图和本说明。完整 HTML、SVG、规格 JSON 由 Skill 运行时生成，不随示例重复提交。
 
-## 实测归一化结果
+## 实测带宽表
 
-![实测归一化结果](normalized-results.png)
+![单卡与全卡并发实测带宽](bandwidth.png)
 
-这是一次授权环境中的真实测量快照，经归一化和聚合后公开。没有 IP、主机/容器名、硬件型号、设备数量、rank/BDF、连接关系、绝对 GB/s、精确采集时间或原始日志。
+这是经材料所有者授权公开的快速验收样本，保留实际 GB/s，不做归一化。[带宽 CSV](bandwidth.csv) 保留原数值，图片显示两位小数；机器标识替换为“示例机器A”，移除 IP、主机名、BDF、连接关系、I/O 归属与内部路径。原始样本、完整报告和验收证据保留私有。
 
-对每个设备，使用控制条件相同的 concurrent 带宽除以对应 solo 带宽，再对这些配对比值取中位数。图中 solo 基准为 `1.00`，公开数值保留两位小数；不是“带宽中位数相除”，也不是整机并发总带宽与单卡带宽相比。pinned、pageable 分开计算；H2D+D2H 的分子和分母均为双向合计口径。公开数值见 [CSV](normalized-results.csv)。
+每行是一组测试条件，每个 `cardN_GBs` 是对应 logical rank 的带宽。先对比相同内存、方向的 `solo` / `concurrent`，再比较 pinned/pageable。`H2D+D2H` 为双向合计；单卡逐测不同时发生，总计留空；并发总计按共同时间窗计算，不能直接相加各卡中位数。
 
-该图展示此快照中的单卡/并发差异，不能据此推断机器型号、实际规模、物理拓扑、CPU I/O 层级或硬件带宽上限。原始样本、内容验证、CPU 策略、时窗及哈希核对保留在私有验收记录中；公开图片不能替代其他机器的实测。
+本样本每方向缓冲区 64 MiB、循环 8 次、预热 1 次、重复 3 轮，Linux CPU performance 已核验。用于展示输出与比较方式，不作持续带宽定标，也不单凭此表判断 CPU 或 IOM 上限。公开预览将机器列改为 `machine_id`；实际交付保留授权机器标识，拓扑映射另存 `device-map.csv`。
 
-重画图只需 Python 和 matplotlib，不访问设备：
-
-```bash
-python3 render_results.py
-# 如系统没有中文字体，指定已有的字体文件：
-# python3 render_results.py --font /path/to/chinese-font.ttf
-```
-
-图标题、图例和说明使用中文，专有名词保留原文。需要可用的中文字体；可用 `--font` 显式指定。matplotlib 仅用于这张预览图的生成，不是 DMA 控制器的依赖。图由公开的舍入 CSV 生成；它不读取真实机器文件。
-
-## 白皮书公开规格图
+## 白皮书规格示意
 
 ![公开白皮书能力示意](whitepaper/public-capability-preview.png)
 
-来源：[华为《昇腾950 NPU架构白皮书》](https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf)，第10、12–15页。[完整页面与来源](whitepaper/public-reference.html) · [规格输入](whitepaper/public-specification-source.json) · [SVG](whitepaper/public-capability.svg)。
+依据[华为《昇腾950 NPU架构白皮书》](https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf)第10、12–15页独立绘制，非实机拓扑。仅展示芯片能力；Host CPU、IOM/IIO、根总线和实际布线保持未知，不参照私有机器补齐。
 
-这是按公开资料独立绘制的芯片能力示意，不是实测服务器的脱敏拓扑。图中的 CPU/I/O 上下文不指定实际型号、数量、根总线或走线；规格档位不自动配成某台机器。它用于展示报告的分层、规格来源和未知项。
+图中的规格表对应白皮书第13–15页，常用信息摘录如下（查阅于 2026-12-12）：
 
-上述两类材料的来源分开：实测归一化图不借用白皮书数值，白皮书图不引用私有采集。此目录的公开范围已由材料所有者确认，不构成对其他环境数据的公开授权。
+| 项目 | 公开规格及口径 |
+| --- | --- |
+| 芯片组织 | 2 个 AI Die、2 个 IO Die、4 个内存模块；UMA |
+| 设备内存与缓存 | 144 / 96 GB 容量选项，4 TB/s 内存带宽，128 MB L2；内存带宽不是 PCIe DMA 带宽 |
+| PCIe | 芯片支持 PCIe 5.0 ×16、EP / RC；实机协商状态需另采 |
+| UB / 网络 | UB 2.0；18 × x4 端口资源；2 × 400 Gbit/s UBoE 复用 UB 端口，启用情况与布线未知 |
+
+两类图的来源分开：实测图不借用白皮书数值，白皮书图不引用私有采集。所有可见说明使用中文，专有名词保留原文。
